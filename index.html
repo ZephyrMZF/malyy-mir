@@ -1,0 +1,934 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Малый мир</title>
+<meta name="claude:search" content="Игра про авиаконструктор: собери самолёт или вертолёт из блоков на чертёжной сетке, лети на миссии по крошечной планете диаметром один километр, зарабатывай кредиты и покупай готовые чертежи в магазине. Похоже на Kerbal Space Program в миниатюре. Управление с клавиатуры или касанием.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Идея: чертёжный стол. Синяя калька с сеткой, янтарные сигнальные лампы, одна смелая деталь: сетка редактора как кульман. */
+:root{--bg:#0c1622;--panel:#14263a;--panel2:#1a3149;--line:#2a4561;--grid:#14263a;--fg:#e8eff7;--mut:#93a9c2;--amber:#ffb23e;--amberd:#c98010;--teal:#4fd1c0;--red:#ff6b5e;--green:#86e08a;--ink:#0a1420;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background-color:var(--bg);color:var(--fg);font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif;
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px;
+ -webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:'Oswald','Arial Narrow',sans-serif;font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin:0}
+button{font:inherit;color:inherit}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:none;z-index:1}
+#app{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 40px;max-width:1280px;margin:0 auto}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.brand{display:flex;flex-direction:column;line-height:1.05}
+.brand b{font:600 26px 'Oswald',sans-serif;letter-spacing:.12em;color:var(--amber)}
+.brand small{color:var(--mut);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+#tabs{display:flex;gap:4px;flex-wrap:wrap;flex:1;min-width:0}
+#tabs button{background:none;border:1px solid transparent;padding:8px 14px;border-radius:3px;cursor:pointer;font:500 14px 'Oswald',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+#tabs button:hover{color:var(--fg)}
+#tabs button.on{color:var(--ink);background:var(--amber)}
+.wallet{font:500 18px 'IBM Plex Mono',monospace;color:var(--amber);border:1px solid var(--line);padding:6px 12px;border-radius:3px;background:var(--panel)}
+.wallet small{color:var(--mut);font-size:12px}
+.btn{background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:3px;cursor:pointer;font-weight:500;min-height:38px}
+.btn:hover{border-color:var(--mut)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.pri{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.btn.pri:hover{background:#ffc364}
+.btn.warn{color:var(--red)}
+.btn.sm{padding:5px 10px;min-height:30px;font-size:13px}
+.head{margin-bottom:14px}.head h2{font-size:24px}.head p{margin:4px 0 0;max-width:70ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card.act{border-color:var(--amber)}
+.card .row{display:flex;gap:12px;min-width:0}
+.card img{width:84px;height:118px;image-rendering:pixelated;background:#0b1522;border:1px solid var(--line);flex:none}
+.card h3{font-size:18px;overflow-wrap:anywhere}
+.tag{display:inline-block;font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border:1px solid var(--line);border-radius:2px;color:var(--mut)}
+.tag.heli{color:var(--teal);border-color:var(--teal)}.tag.plane{color:var(--amber);border-color:var(--amberd)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px;margin-top:6px}
+.kv span:nth-child(odd){color:var(--mut)}
+.kv span:nth-child(even){font-family:'IBM Plex Mono',monospace;text-align:right}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.price{font:500 16px 'IBM Plex Mono',monospace;color:var(--amber)}
+.ok{color:var(--green)}.bad{color:var(--red)}
+.note{font-size:12px;color:var(--mut)}
+.mis .rw{font:500 20px 'IBM Plex Mono',monospace;color:var(--amber)}
+.mis ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--mut)}
+/* редактор */
+.ed{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) minmax(0,310px);gap:16px;align-items:start}
+.ed aside,.ed .board{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;min-width:0}
+.palette{display:flex;flex-direction:column;gap:4px}
+.part{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid transparent;border-radius:3px;background:none;cursor:pointer;text-align:left;width:100%}
+.part:hover{background:var(--panel2)}
+.part.on{border-color:var(--amber);background:var(--panel2)}
+.part i{width:16px;height:16px;border-radius:2px;flex:none;border:1px solid rgba(255,255,255,.25)}
+.part span{flex:1;min-width:0;font-size:13px}
+.part em{font:400 12px 'IBM Plex Mono',monospace;color:var(--mut);font-style:normal}
+.pinfo{font-size:12px;color:var(--mut);min-height:48px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.opt{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px}
+.board{display:flex;justify-content:center;background:#0a1420!important}
+#grid{width:100%;max-width:440px;height:auto;aspect-ratio:15/21;touch-action:none;cursor:crosshair;display:block;background:#0b1623}
+.prev{background:#0a1420;border:1px solid var(--line);border-radius:3px;margin:8px 0}
+#prev{width:100%;height:190px;display:block}
+#nm{width:100%;background:var(--ink);border:1px solid var(--line);color:var(--fg);padding:8px 10px;border-radius:3px;font:inherit}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}
+.stat span:nth-child(odd){color:var(--mut)}.stat span:nth-child(even){text-align:right;font-family:'IBM Plex Mono',monospace}
+.msgs{margin:10px 0 0;padding:0;list-style:none;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.msgs li{padding:5px 8px;border-left:3px solid var(--amber);background:rgba(255,178,62,.08)}
+.msgs li.e{border-color:var(--red);background:rgba(255,107,94,.1)}
+.edbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+select.btn{padding-right:6px}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none;font-family:'IBM Plex Mono',monospace;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#hud .pad{position:absolute;inset:0;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.gl{background:rgba(10,20,32,.62);border:1px solid rgba(255,255,255,.14);border-radius:4px;padding:8px 12px}
+#obj{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(14px,env(safe-area-inset-top,0px));max-width:min(420px,60vw)}
+#obj b{display:block;font:600 15px 'Oswald',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
+#obj span{font-size:13px}
+#tr{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:8px;align-items:flex-start;pointer-events:auto}
+#tr .gl{font-size:18px}
+#tr .gl:empty{display:none}
+#mbtn,#fsbtn,#pbtn{background:rgba(10,20,32,.62);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:4px;width:42px;height:42px;font-size:18px;cursor:pointer}
+#gauges{position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:stretch}
+.g{min-width:92px;text-align:center}
+.g small{display:block;font-size:10px;letter-spacing:.12em;color:#b9cce0;text-transform:uppercase}
+.g b{font-size:22px;font-weight:500}
+.bar{width:92px;height:8px;background:rgba(255,255,255,.15);margin-top:6px;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--amber);width:0}
+.bar.f i{background:var(--teal)}
+#mbtn.on{background:rgba(255,178,62,.55)}
+#mk{position:absolute;left:0;top:0;display:none;text-align:center;transform:translate(-50%,-50%);font-size:12px}
+#mk i{display:block;width:16px;height:16px;border:2px solid var(--amber);transform:rotate(45deg);margin:0 auto 4px;background:rgba(255,178,62,.25)}
+#hint{position:absolute;left:50%;transform:translateX(-50%);top:max(70px,calc(env(safe-area-inset-top,0px) + 60px));font-size:12px;text-align:center;max-width:92vw;line-height:1.6}
+#hint kbd{font:500 11px 'IBM Plex Mono',monospace;background:rgba(255,255,255,.18);padding:1px 5px;border-radius:2px}
+#touch{position:absolute;inset:0;pointer-events:none}
+#touch>*{pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:max(24px,env(safe-area-inset-left,0px));bottom:max(24px,env(safe-area-inset-bottom,0px));width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25)}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,178,62,.55)}
+#thr{position:absolute;right:max(24px,env(safe-area-inset-right,0px));bottom:max(24px,env(safe-area-inset-bottom,0px));width:46px;height:150px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:4px;overflow:hidden}
+#thr i{position:absolute;left:0;right:0;bottom:0;background:rgba(255,178,62,.6);height:0}
+.tb{position:absolute;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:20px}
+#yl{right:calc(max(24px,env(safe-area-inset-right,0px)) + 120px);bottom:max(24px,env(safe-area-inset-bottom,0px))}
+#yr{right:calc(max(24px,env(safe-area-inset-right,0px)) + 62px);bottom:max(24px,env(safe-area-inset-bottom,0px))}
+#tbrk{right:calc(max(24px,env(safe-area-inset-right,0px)) + 124px);bottom:calc(max(24px,env(safe-area-inset-bottom,0px)) + 66px);font-size:11px}
+#tcam{right:calc(max(24px,env(safe-area-inset-right,0px)) + 62px);bottom:calc(max(24px,env(safe-area-inset-bottom,0px)) + 128px);font-size:11px}
+#tsas{right:calc(max(24px,env(safe-area-inset-right,0px)) + 62px);bottom:calc(max(24px,env(safe-area-inset-bottom,0px)) + 66px);font-size:11px}
+#ov{position:fixed;inset:0;z-index:20;background:rgba(6,12,20,.78);display:none;align-items:center;justify-content:center;padding:16px}
+#ov .box{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--amber);border-radius:4px;padding:22px;max-width:440px;width:100%;text-align:center}
+#ov h2{font-size:28px;margin-bottom:8px}
+#ov .big{font:500 30px 'IBM Plex Mono',monospace;margin:10px 0}
+#ov .btns{justify-content:center;margin-top:16px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--amber);padding:9px 16px;border-radius:3px;z-index:30;display:none;max-width:90vw;font-size:13px}
+@media(max-width:940px){.ed{grid-template-columns:1fr}.palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.pinfo{grid-column:1/-1}}
+@media(max-width:700px){#tabs{order:3;flex-basis:100%}.wallet{margin-left:auto}}
+#hud.tc #gauges{bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 170px)}
+@media(max-width:560px){.g{min-width:70px}.g b{font-size:18px}.bar{width:70px}#gauges{gap:6px}#obj{max-width:55vw}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<canvas id="gl"></canvas>
+<div id="app">
+  <header class="top">
+    <div class="brand"><b>МАЛЫЙ МИР</b><small>планета Ø 1000 м · v1.3</small></div>
+    <nav id="tabs">
+      <button data-tab="hangar">Ангар</button>
+      <button data-tab="editor">Конструктор</button>
+      <button data-tab="shop">Чертежи</button>
+      <button data-tab="missions">Миссии</button>
+    </nav>
+    <div class="wallet"><span id="money">0</span> <small>кр</small></div>
+  </header>
+  <main id="view"></main>
+</div>
+<div id="hud" hidden>
+  <div id="obj" class="gl"><b id="otitle"></b><span id="otext"></span></div>
+  <div id="tr"><div class="gl mono" id="timer"></div><button id="mbtn" aria-label="Наведение мышью" title="Мышь (M)">🖱</button><button id="fsbtn" aria-label="Полный экран">⛶</button><button id="pbtn" aria-label="Пауза">II</button></div>
+  <div id="hint" class="gl"></div>
+  <div id="mk"><i></i><span id="mkd"></span></div>
+  <div id="gauges">
+    <div class="gl g"><small>Скорость</small><b id="gs">0</b><small>м/с</small></div>
+    <div class="gl g"><small>Высота</small><b id="ga">0</b><small>м</small></div>
+    <div class="gl g"><small>Тяга</small><b id="gt">0%</b><div class="bar"><i id="gtb"></i></div></div>
+    <div class="gl g"><small>Топливо</small><b id="gf">0%</b><div class="bar f"><i id="gfb"></i></div></div>
+  </div>
+  <div id="touch" hidden>
+    <div id="stick"><div id="knob"></div></div>
+    <div id="thr"><i id="thri"></i></div>
+    <button class="tb" id="yl">⟲</button><button class="tb" id="yr">⟳</button><button class="tb" id="tsas">SAS</button><button class="tb" id="tbrk">BRK</button><button class="tb" id="tcam">CAM</button>
+  </div>
+</div>
+<div id="ov"><div class="box" id="ovbox"></div></div>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*SIM-START*/
+const R_PLANET=500,G=9.8,CELL=1.5,GW=15,GH=21,FUEL_MASS=0.35,CARGO_MASS=70,WING_AREA=2.0;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const TURNK=1.6;
+const PARTS={
+ cockpit:{n:'Кабина',price:300,mass:45,c:0x6fa8dc,info:'Обязательна, одна. Отсюда управление. Внутри 25 ед. топлива.'},
+ body:{n:'Фюзеляж',price:50,mass:10,c:0xcfd8e3,info:'Каркас. Соединяет детали с кабиной.'},
+ boom:{n:'Балка',price:30,mass:3,c:0x8d9db3,info:'Лёгкий каркас для хвоста.'},
+ wing:{n:'Крыло',price:90,mass:7,c:0xf3f6fa,info:'Подъёмная сила. Чем дальше от оси, тем лучше крен.'},
+ hstab:{n:'Стабилизатор',price:60,mass:4,c:0xe3e9f0,info:'Тангаж и устойчивость. Ставь в хвосте, подальше от центра.'},
+ vstab:{n:'Киль',price:60,mass:4,c:0xffb23e,info:'Рыскание и устойчивость курса. Ставь в хвосте.'},
+ prop:{n:'Винтовой мотор',price:380,mass:32,c:0x66778c,info:'Тяга 1300 Н. С ростом скорости слабеет. Тянет вперёд.'},
+ jet:{n:'Реактивный мотор',price:1100,mass:55,c:0x3d4a5c,info:'Тяга 2600 Н, держит тягу на скорости. Жрёт топливо.'},
+ tank:{n:'Бак',price:70,mass:8,c:0xff8a4c,info:'+100 топлива. Топливо тоже весит.'},
+ gear:{n:'Шасси',price:80,mass:6,c:0x2d3138,info:'Колёса. Для мягкой посадки нужно минимум два.'},
+ rotor:{n:'Несущий винт',price:850,mass:60,c:0x47d1c0,info:'Подъёмная сила 3200 Н вверх. Пара слева и справа гасит реактивный момент.'},
+ tail:{n:'Хвостовой винт',price:200,mass:10,c:0x2fa89a,info:'Гасит реактивный момент одиночного винта. Ставь далеко от центра.'},
+ cargo:{n:'Грузовой отсек',price:140,mass:14,c:0xb98a5a,info:'Вмещает 1 единицу груза для миссий (70 кг).'}
+};
+const ORDER=['cockpit','body','boom','wing','hstab','vstab','prop','jet','tank','gear','rotor','tail','cargo'];
+const LEG={C:'cockpit',B:'body',b:'boom',W:'wing',H:'hstab',V:'vstab',P:'prop',J:'jet',T:'tank',G:'gear',R:'rotor',t:'tail',K:'cargo'};
+function cellsFrom(rows){const o=[];rows.forEach((r,z)=>{for(let x=0;x<r.length;x++){const t=LEG[r[x]];if(t)o.push({x,z,t});}});return o;}
+const D4=[[1,0],[-1,0],[0,1],[0,-1]];
+const BP=[
+ {id:'colibri',name:'Колибри',blurb:'Учебный одномоторный самолёт. Прощает ошибки.',rows:[
+  '.......P.......','.......C.......','....WWWBWWW....','.....WGTGW.....','.......B.......','.......b.......','......HVH......']},
+ {id:'swift',name:'Стриж',blurb:'Лёгкий реактивный. Быстрый, но короткая дистанция.',rows:[
+  '.......C.......','.......T.......','...WWWWBWWWW...','.....WWJWW.....','......GTG......','......HTH......','.......V.......']},
+ {id:'dragonfly',name:'Стрекоза',blurb:'Лёгкий вертолёт с хвостовым винтом.',rows:[
+  '.......C.......','.......B.......','......GRG......','.......T.......','.......B.......','.......b.......','.......b.......','.......b.......','.......t.......']},
+ {id:'hauler',name:'Тяжеловоз',blurb:'Двухмоторный грузовик на три единицы груза.',rows:[
+  '.......C.......','...PWWWBWWWP...','....WWWKWWW....','.....WGKGW.....','.......K.......','.......T.......','.......T.......','......HVH......']},
+ {id:'bumblebee',name:'Шмель',blurb:'Вертолёт с двумя винтами рядом. Хвостовой винт не нужен.',rows:[
+  '.......C.......','.......B.......','.....RBBBR.....','.....GBTBG.....','.......K.......','.......K.......','.......T.......']},
+ {id:'albatross',name:'Альбатрос',blurb:'Дальний самолёт с большими крыльями и тремя баками.',rows:[
+  '......PPP......','.......C.......','..WWWWWBWWWWW..','.....WGTGW.....','.......T.......','.......T.......','.......b.......','......HVH......']}
+];
+function analyze(cells){
+  const A={errors:[],warnings:[]},cnt={};
+  for(const k in PARTS)cnt[k]=0;
+  const cx=(GW-1)/2;
+  let M=0,mx=0,mz=0,cost=0;
+  for(const c of cells){const p=PARTS[c.t];cnt[c.t]++;M+=p.mass;mx+=p.mass*(c.x-cx);mz+=p.mass*c.z;cost+=p.price;}
+  A.cnt=cnt;A.cost=cost;A.n=cells.length;A.mass=M;
+  if(!cells.length){A.errors.push('Чертёж пуст');A.comX=A.comZ=0;A.valid=false;A.kind='plane';A.size=10;A.wingArea=0;A.propPower=A.jetPower=A.rotorPower=0;A.fuelCap=0;A.gear=0;A.cargo=0;A.cdA=0;A.tailCap=0;A.torque=0;A.spin=0;A.bottom=0.6;A.cpZ=0;return A;}
+  A.comX=mx/M*CELL;A.comZ=mz/M*CELL;
+  const map=new Map();for(const c of cells)map.set(c.x+','+c.z,c);
+  const ck=cells.filter(c=>c.t==='cockpit');
+  if(ck.length!==1)A.errors.push(ck.length?'Кабина должна быть одна':'Нужна кабина');
+  else{const seen=new Set([ck[0].x+','+ck[0].z]),st=[ck[0]];
+    while(st.length){const c=st.pop();for(const d of D4){const k=(c.x+d[0])+','+(c.z+d[1]);if(map.has(k)&&!seen.has(k)){seen.add(k);st.push(map.get(k));}}}
+    if(seen.size!==cells.length)A.errors.push('Оторванные детали: '+(cells.length-seen.size)+'. Всё должно касаться кабины гранью.');}
+  let wm=0,hm=0,vm=0,cpz=0,tail=0,spin=0,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+  for(const c of cells){
+    const X=(c.x-cx)*CELL-A.comX,Z=c.z*CELL-A.comZ;
+    x0=Math.min(x0,X);x1=Math.max(x1,X);z0=Math.min(z0,Z);z1=Math.max(z1,Z);
+    if(c.t==='wing'){wm+=Math.abs(X)/CELL;cpz+=Z;if(Z>0)hm+=Z/CELL*0.5;}
+    else if(c.t==='hstab')hm+=Math.abs(Z)/CELL;
+    else if(c.t==='vstab')vm+=Math.abs(Z)/CELL;
+    else if(c.t==='tail')tail+=Math.min(1,Math.abs(Z)/(3*CELL));
+    else if(c.t==='rotor')spin+=c.x<cx?1:c.x>cx?-1:1;
+  }
+  A.wingArea=cnt.wing*WING_AREA;A.cpZ=cnt.wing?cpz/cnt.wing:0;
+  A.pitchAuth=clamp(0.2+hm/14,0.2,1.3);A.rollAuth=clamp(0.3+wm/18,0.3,1.3);A.yawAuth=clamp(0.25+vm/10,0.25,1.3);
+  A.stabP=0.5+clamp(hm/12,0,1.2);A.stabY=0.5+clamp(vm/8,0,1.2);
+  A.propPower=cnt.prop*1300;A.jetPower=cnt.jet*2600;A.rotorPower=cnt.rotor*3200;
+  A.tailCap=tail;A.spin=spin;A.torque=Math.max(0,Math.abs(spin)-tail);
+  A.fuelCap=25+100*cnt.tank;A.gear=cnt.gear;A.cargo=cnt.cargo;
+  A.kind=cnt.rotor>0?'heli':'plane';
+  A.bottom=cnt.gear>0?0.95*CELL:0.42*CELL;
+  A.cdA=0.03*(cells.length-cnt.wing)+0.012*A.wingArea+0.04*cnt.gear;
+  A.size=Math.max(x1-x0,z1-z0)+CELL;
+  const wFull=(M+A.fuelCap*FUEL_MASS)*G;
+  A.twr=(A.propPower+A.jetPower+A.rotorPower)/wFull;
+  if(A.kind==='plane'){
+    if(A.propPower+A.jetPower<=0)A.errors.push('Нет мотора');
+    if(cnt.wing<2)A.errors.push('Нужно хотя бы два крыла');
+    if(!cnt.hstab)A.warnings.push('Нет стабилизатора: самолёт плохо держит тангаж');
+    if(!cnt.vstab)A.warnings.push('Нет киля: самолёт плохо держит курс');
+    if(cnt.wing&&A.cpZ-0>-0.01&&(0-A.cpZ)>0.9*CELL)A.warnings.push('Крылья далеко впереди центра масс: хвост перевешивает');
+    if(cnt.wing&&A.cpZ>2.2*CELL)A.warnings.push('Крылья далеко позади центра масс: нос перевешивает');
+    if(A.twr<0.3&&A.errors.length===0)A.warnings.push('Слабая тяга для такой массы');
+  }else{
+    if(A.rotorPower<M*G)A.errors.push('Винты не поднимут даже пустую машину');
+    else if(A.rotorPower<wFull*1.05)A.warnings.push('С полным баком винтов едва хватает');
+    if(A.torque>0.5)A.warnings.push('Реактивный момент не погашен: поставь хвостовой винт или второй винт с другой стороны');
+  }
+  if(cnt.gear<2)A.warnings.push('Меньше двух колёс: посадка на брюхо, взлёт с полосы тяжёлый');
+  A.valid=A.errors.length===0;
+  return A;
+}
+function CLof(a){const s=0.28;if(a>s)return Math.max(0.35,1.464-2.0*(a-s));if(a<-s)return Math.min(-0.35,-1.224+2.0*(-a-s));return 0.12+4.8*a;}
+class Flight{
+  constructor(an,cargoN){
+    this.an=an;this.pos=new THREE.Vector3();this.q=new THREE.Quaternion();this.vel=new THREE.Vector3();this.w=new THREE.Vector3();
+    this.thr=0;this.fuel=an.fuelCap;this.cargoMass=(cargoN||0)*CARGO_MASS;this.sas=true;this.brake=false;
+    this.onGround=true;this.crashed=false;this.reason='';this.hgt=0;this.spd=0;this.vs=0;this.gs=0;this.rho=1;
+  }
+  get mass(){return this.an.mass+this.fuel*FUEL_MASS+this.cargoMass;}
+  place(dir,fwd){
+    this.pos.copy(dir).multiplyScalar(R_PLANET+this.an.bottom);
+    const right=new THREE.Vector3().crossVectors(fwd,dir).normalize();
+    this.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,dir.clone(),fwd.clone().negate()));
+    this.vel.set(0,0,0);this.w.set(0,0,0);this.onGround=true;
+  }
+  step(dt,inp){
+    if(this.crashed)return;
+    const T=THREE,an=this.an,cn=an.cnt,m=this.mass;
+    let up=this.pos.clone().normalize();
+    const hgt=this.pos.length()-R_PLANET-an.bottom;
+    const rho=Math.max(0.03,Math.exp(-Math.max(0,hgt)/220));
+    const qi=this.q.clone().invert();
+    const vl=this.vel.clone().applyQuaternion(qi);
+    const u=-vl.z,spd=vl.length(),qd=0.5*rho*spd*spd;
+    const thr=this.fuel>0?this.thr:0;
+    const lu=up.clone().applyQuaternion(qi);
+    const F=new T.Vector3();
+    const propT=an.propPower*thr*Math.pow(rho,0.8)*clamp(1-Math.max(u,0)/85,0.12,1);
+    const jetT=an.jetPower*thr*Math.pow(rho,0.7)*(0.65+0.35*clamp(u/60,0,1));
+    const rotT=an.rotorPower*thr*Math.pow(rho,0.8);
+    F.z-=propT+jetT;F.y+=rotT;
+    const uu=Math.max(u,0.5),alpha=Math.atan2(-vl.y,uu),beta=Math.atan2(vl.x,uu);
+    const CL=CLof(clamp(alpha,-1.2,1.2));
+    F.y+=qd*an.wingArea*CL;
+    const sa=Math.sin(alpha);
+    const D=qd*(an.cdA+an.wingArea*(0.05*CL*CL+0.5*sa*sa));
+    if(spd>0.01)F.addScaledVector(vl,-D/spd);
+    F.x-=qd*(0.8+1.2*cn.vstab)*clamp(Math.sin(beta),-0.6,0.6)*0.5;
+    if(cn.rotor){const k=25*cn.rotor;F.x-=vl.x*k;F.z-=vl.z*k*0.5;F.y-=vl.y*k*1.6;}
+    const liftRatio=F.y/(m*G);
+    const Fw=F.applyQuaternion(this.q).addScaledVector(up,-G*m);
+    this.vel.addScaledVector(Fw,dt/m);
+    this.pos.addScaledVector(this.vel,dt);
+    this.fuel=Math.max(0,this.fuel-dt*thr*(1.2*cn.prop+3*cn.jet+1.0*cn.rotor));
+    // повороты: управление по угловой скорости
+    const sf=clamp(qd/242,0,1),hf=clamp(rotT/(m*G*1.1),0,1);
+    let wx=inp.pitch*1.8*Math.max(an.pitchAuth*sf,0.9*hf)-(an.wingArea?alpha*2.2*an.stabP*sf:0);
+    let wz=-inp.roll*3.0*Math.max(an.rollAuth*sf,0.9*hf);
+    let wy=-inp.yaw*1.3*Math.max(an.yawAuth*sf,1.1*hf*(0.5+0.5*Math.min(1,an.tailCap)))-beta*2.4*an.stabY*sf;
+    if(an.spin)wy-=Math.sign(an.spin)*(an.torque/Math.max(1,cn.rotor))*0.9*thr;
+    if(this.sas&&!this.onGround){
+      if(cn.rotor){wx+=lu.z*2.2*hf;wz+=-lu.x*2.2*hf;wy+=lu.x*clamp(u/18,-1,1)*1.4*hf;}
+      else{
+        // самолёт: крен задаёт угол, отпустил руль - выровнялся; вираж координируется сам
+        const bank=Math.atan2(-lu.x,lu.y),tgt=inp.roll*1.1;
+        let err=tgt-bank;if(err>Math.PI)err-=2*Math.PI;if(err<-Math.PI)err+=2*Math.PI;
+        wz=-clamp(err*3.2,-3.2,3.2)*Math.max(an.rollAuth*sf,0.05);
+        if(u>8){const ly=Math.max(lu.y,0.3),kk=clamp((u-8)/14,0,1);
+          const om=clamp(G*lu.x/(ly*Math.max(u,15))*TURNK,-2.2,2.2)*kk;wy+=om*lu.y;wx+=om*lu.x*1.05;}
+        if(Math.abs(inp.pitch)<0.05&&u>5)wx-=u/(R_PLANET+Math.max(0,hgt))*0.9*sf;
+      }
+    }
+    const k=clamp(dt*5,0,1);
+    this.w.x+=(wx-this.w.x)*k;this.w.y+=(wy-this.w.y)*k;this.w.z+=(wz-this.w.z)*k;
+    const ang=this.w.length()*dt;
+    if(ang>1e-7){this.q.multiply(new T.Quaternion().setFromAxisAngle(this.w.clone().normalize(),ang)).normalize();}
+    // земля
+    const R0=R_PLANET+an.bottom;let touch=false;
+    if(this.pos.length()<=R0){
+      touch=true;up=this.pos.clone().normalize();this.pos.copy(up).multiplyScalar(R0);
+      const qi2=this.q.clone().invert(),upl=up.clone().applyQuaternion(qi2);
+      const vn=this.vel.dot(up);
+      if(!this.onGround){
+        const lim=an.gear>=2?8:5;
+        if(-vn>lim){this.crashed=true;this.reason='Жёсткое приземление';}
+        else if(upl.y<0.72){this.crashed=true;this.reason='Касание с большим креном';}
+      }
+      if(vn<0)this.vel.addScaledVector(up,-vn);
+      const vt=this.vel.clone().addScaledVector(up,-this.vel.dot(up)),sp=vt.length();
+      const wheels=an.gear>=2;
+      const mu=wheels?(this.brake?0.6:(this.thr<0.02?0.12:0.035)):0.9;
+      if(sp>0){const kk=Math.max(0,sp-mu*G*dt)/sp;this.vel.addScaledVector(vt,kk-1);}
+      if(wheels){const v2=this.vel.clone().applyQuaternion(qi2);v2.x*=Math.max(0,1-8*dt);this.vel.copy(v2.applyQuaternion(this.q));}
+      if(upl.z>0||liftRatio<0.95)this.w.x=upl.z*6;
+      this.w.z=-upl.x*6;
+      if(!cn.rotor&&wheels)this.w.y=-inp.yaw*0.9*clamp(sp/4,0.1,1);
+    }
+    this.onGround=touch;
+    const upN=this.pos.clone().normalize();
+    this.hgt=this.pos.length()-R_PLANET-an.bottom;this.spd=this.vel.length();this.vs=this.vel.dot(upN);
+    this.gs=this.vel.clone().addScaledVector(upN,-this.vs).length();this.rho=rho;
+  }
+}
+/*SIM-END*/
+
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const V3=THREE.Vector3;
+const fmt=n=>Math.round(n).toLocaleString('ru-RU');
+const SAVE_KEY='maly-mir-v1';
+let S=null;
+function loadS(){try{const j=JSON.parse(localStorage.getItem(SAVE_KEY));if(j&&Array.isArray(j.crafts))return j;}catch(e){}return null;}
+function saveS(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+function mkCraft(name,cells){const an=analyze(cells);return{id:'c'+Math.random().toString(36).slice(2,8),name,cells,paid:an.cost};}
+function newSave(){const c=mkCraft(BP[0].name,cellsFrom(BP[0].rows));return{money:1500,crafts:[c],active:c.id,done:{}};}
+function activeCraft(){return S.crafts.find(c=>c.id===S.active)||S.crafts[0]||null;}
+function ensureCraft(){
+  if(!S.crafts.length&&S.money<700){const c=mkCraft(BP[0].name,cellsFrom(BP[0].rows));c.paid=0;S.crafts.push(c);S.active=c.id;toast('Тебе выдали учебный «Колибри», чтобы не остаться без самолёта');}
+  if(!S.crafts.find(c=>c.id===S.active))S.active=S.crafts[0]?S.crafts[0].id:null;
+}
+let toastT=0;
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',3600);}
+function money(){$('#money').textContent=fmt(S.money);}
+function bpPrice(b){return Math.round(analyze(cellsFrom(b.rows)).cost*1.3/10)*10;}
+
+/* ---------- миниатюра чертежа ---------- */
+function thumb(cells,px){
+  const cv=document.createElement('canvas');cv.width=GW*px;cv.height=GH*px;const c=cv.getContext('2d');
+  c.fillStyle='#0b1522';c.fillRect(0,0,cv.width,cv.height);
+  for(const k of cells){c.fillStyle='#'+PARTS[k.t].c.toString(16).padStart(6,'0');c.fillRect(k.x*px,k.z*px,px,px);}
+  return cv.toDataURL();
+}
+function statRows(an){
+  const r=[['Масса',fmt(an.mass)+' кг'],['Тяга / вес',an.twr.toFixed(2)],['Крылья',an.wingN!==undefined?'':fmt(an.wingArea)+' м²'],['Топливо',fmt(an.fuelCap)],['Груз',an.cargo+' ед.']];
+  r[2]=['Крылья',fmt(an.wingArea)+' м²'];
+  return r.map(x=>`<span>${x[0]}</span><span>${x[1]}</span>`).join('');
+}
+const kindTag=an=>`<span class="tag ${an.kind}">${an.kind==='heli'?'вертолёт':'самолёт'}</span>`;
+
+/* ---------- вкладки ---------- */
+let tab='hangar';
+function go(t){tab=t;$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t!=='editor')pvStop();render();}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.tab);});
+function render(){
+  money();pvStop();
+  const v=$('#view');
+  if(tab==='hangar')v.innerHTML=vHangar();
+  else if(tab==='shop')v.innerHTML=vShop();
+  else if(tab==='missions')v.innerHTML=vMissions();
+  else {v.innerHTML=vEditor();edInit();}
+}
+$('#view').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,id=b.dataset.id;
+  const armed=()=>{if(b.dataset.arm)return true;b.dataset.arm='1';const t=b.textContent;b.textContent='Точно?';setTimeout(()=>{if(b.isConnected){b.textContent=t;delete b.dataset.arm;}},2800);return false;};
+  if(a==='pick'){S.active=id;saveS();render();}
+  else if(a==='edit'){openEditor(id);}
+  else if(a==='sell'){if(!armed())return;const c=S.crafts.find(x=>x.id===id);S.money+=Math.floor(c.paid*0.6);S.crafts=S.crafts.filter(x=>x.id!==id);ensureCraft();saveS();render();}
+  else if(a==='buy'){const bp=BP.find(x=>x.id===id),pr=bpPrice(bp);if(S.money<pr){toast('Не хватает '+fmt(pr-S.money)+' кр');return;}S.money-=pr;const c=mkCraft(bp.name,cellsFrom(bp.rows));c.paid=pr;S.crafts.push(c);S.active=c.id;saveS();toast('«'+bp.name+'» в ангаре');render();}
+  else if(a==='fly'){startFlight(id==='free'?null:id);}
+  else if(a==='newcraft'){openEditor(null);}
+  else if(a==='reset'){if(!armed())return;S=newSave();saveS();render();}
+});
+
+/* ---------- ангар ---------- */
+function vHangar(){
+  const list=S.crafts.map(c=>{const an=analyze(c.cells);const act=c.id===S.active;
+    return `<div class="card ${act?'act':''}"><div class="row"><img src="${thumb(c.cells,6)}" alt="">
+      <div style="min-width:0"><h3>${esc(c.name)}</h3>${kindTag(an)} ${an.valid?'':'<span class="tag bad">не летает</span>'}<div class="kv">${statRows(an)}</div></div></div>
+      <div class="btns"><button class="btn ${act?'':'pri'} sm" data-act="pick" data-id="${c.id}" ${act?'disabled':''}>${act?'Выбрана':'Выбрать'}</button>
+      <button class="btn sm" data-act="edit" data-id="${c.id}">Изменить</button>
+      <button class="btn sm warn" data-act="sell" data-id="${c.id}">Продать за ${fmt(c.paid*0.6)}</button></div></div>`;}).join('');
+  return `<div class="head"><h2>Ангар</h2><p class="mut">Здесь стоят твои машины. Выбранная вылетит на миссию. Продажа возвращает 60% вложенного.</p></div>
+  <div class="cards">${list}<div class="card" style="justify-content:center;align-items:center;min-height:180px"><button class="btn pri" data-act="newcraft">+ Собрать новую</button><button class="btn" data-act="fly" data-id="free" ${activeCraft()?'':'disabled'}>Свободный полёт</button></div></div>
+  <p class="note" style="margin-top:22px"><button class="btn sm warn" data-act="reset">Начать игру заново</button> &nbsp;Прогресс хранится в этом браузере.</p>`;
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- магазин ---------- */
+function vShop(){
+  const list=BP.map(b=>{const cells=cellsFrom(b.rows),an=analyze(cells),pr=bpPrice(b),diy=an.cost;
+    return `<div class="card"><div class="row"><img src="${thumb(cells,6)}" alt="">
+      <div style="min-width:0"><h3>${b.name}</h3>${kindTag(an)}<p class="note" style="margin:6px 0 0">${b.blurb}</p><div class="kv">${statRows(an)}</div></div></div>
+      <div class="note">Из деталей выйдет на ${fmt(diy)} кр, если собрать самому.</div>
+      <div class="btns"><span class="price" style="align-self:center">${fmt(pr)} кр</span><button class="btn pri sm" style="margin-left:auto" data-act="buy" data-id="${b.id}" ${S.money<pr?'disabled':''}>Купить чертёж</button></div></div>`;}).join('');
+  return `<div class="head"><h2>Чертежи</h2><p class="mut">Готовые проверенные машины. Покупка сразу ставит её в ангар. Собрать самому дешевле примерно на четверть, но тут не нужно возиться с центровкой.</p></div><div class="cards">${list}</div>`;
+}
+
+/* ---------- миссии ---------- */
+const mk=(k,h,d,a)=>({k,h,d,a:a||0});
+const MISSIONS=[
+ {id:'m1',name:'Первый вылет',desc:'Взлети с полосы, пройди три кольца над лугами и сядь обратно.',reward:500,req:'any',cargo:0,limit:0,wp:[mk('ring',0,300,24),mk('ring',35,620,32),mk('ring',100,700,32),mk('land',0,0)]},
+ {id:'m2',name:'Почта на ферму',desc:'Отвези одну единицу груза на площадку у фермы и посади машину в круг.',reward:850,req:'any',cargo:1,limit:0,wp:[mk('ring',20,260,20),mk('land',60,520)]},
+ {id:'m3',name:'Высотная проба',desc:'Поднимись до кольца на высоте 140 м. Воздух там втрое реже. Потом вернись и сядь.',reward:1100,req:'any',cargo:0,limit:0,wp:[mk('ring',0,160,140),mk('land',0,0)]},
+ {id:'m4',name:'Патруль маяков',desc:'Только вертолёты. Облети три маяка на малой высоте и сядь на дальней площадке.',reward:1300,req:'heli',cargo:0,limit:0,wp:[mk('ring',90,200,22),mk('ring',150,350,22),mk('ring',220,350,22),mk('land',270,260)]},
+ {id:'m5',name:'Скоростной слалом',desc:'Только самолёты. Восемь колец по кругу за 95 секунд, затем посадка на полосе.',reward:1900,req:'plane',cargo:0,limit:95,wp:[0,45,90,135,180,225,270,315].map(h=>mk('ring',h,450,30)).concat([mk('land',0,0)])},
+ {id:'m6',name:'Грузовой рейс',desc:'Три единицы груза на дальнюю площадку почти километр от базы.',reward:2400,req:'any',cargo:3,limit:0,wp:[mk('land',200,900)]},
+ {id:'m7',name:'Облёт планеты',desc:'Только самолёты. Десять колец вдоль большого круга планеты за 150 секунд и посадка.',reward:4200,req:'plane',cargo:0,limit:150,wp:Array.from({length:10},(_,i)=>mk('ring',0,300*(i+1),35)).concat([mk('land',0,0)])},
+ {id:'m8',name:'Спасение в горах',desc:'Только вертолёты. Забери и перевези две единицы груза через три площадки.',reward:3600,req:'heli',cargo:2,limit:0,wp:[mk('land',30,350),mk('land',160,700),mk('land',300,500)]},
+ {id:'m9',name:'К антиподам',desc:'Долети до противоположной точки планеты, сядь там и вернись на базу. Считай топливо.',reward:6000,req:'any',cargo:0,limit:0,wp:[mk('land',0,1570),mk('land',0,0)]}
+];
+function fitMission(m,an){
+  if(!an)return 'Нет машины';
+  if(!an.valid)return 'Машина не готова к полёту';
+  if(m.req==='heli'&&an.kind!=='heli')return 'Нужен вертолёт';
+  if(m.req==='plane'&&an.kind!=='plane')return 'Нужен самолёт';
+  if(an.cargo<m.cargo)return 'Нужно грузовых отсеков: '+m.cargo;
+  return '';
+}
+function vMissions(){
+  const c=activeCraft(),an=c?analyze(c.cells):null;
+  const list=MISSIONS.map(m=>{const why=fitMission(m,an),done=S.done[m.id];
+    const rw=done?Math.round(m.reward*0.4):m.reward;
+    return `<div class="card mis"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><h3>${m.name}</h3><span class="rw">${fmt(rw)}</span></div>
+     <div class="note">${done?'Выполнена. Повтор платит 40%':'Новая'} · ${m.req==='heli'?'вертолёт':m.req==='plane'?'самолёт':'любая машина'}${m.cargo?' · груз '+m.cargo:''}${m.limit?' · '+m.limit+' с':''}</div>
+     <p style="margin:0">${m.desc}</p>
+     <div class="btns"><button class="btn pri sm" data-act="fly" data-id="${m.id}" ${why?'disabled':''}>Лететь</button>${why?`<span class="note bad" style="align-self:center">${why}</span>`:''}</div></div>`;}).join('');
+  return `<div class="head"><h2>Миссии</h2><p class="mut">Летит выбранная в ангаре машина${c?': <b style="color:var(--fg)">'+esc(c.name)+'</b>':''}. Награда падает на счёт после посадки. Авария стоит 8% от цены машины.</p></div>
+   <div class="cards">${list}</div><p style="margin-top:18px"><button class="btn" data-act="fly" data-id="free" ${c&&an.valid?'':'disabled'}>Свободный полёт без заданий</button></p>`;
+}
+
+/* ---------- конструктор ---------- */
+const ED={cells:new Map(),tool:'wing',sym:true,name:'Новая машина',editId:null};
+function openEditor(id){
+  ED.editId=id;ED.cells=new Map();
+  if(id){const c=S.crafts.find(x=>x.id===id);ED.name=c.name;for(const k of c.cells)ED.cells.set(k.x+','+k.z,{...k});}
+  else{ED.name='Новая машина';}
+  go('editor');
+}
+function vEditor(){
+  const pal=ORDER.map(k=>`<button class="part ${ED.tool===k?'on':''}" data-p="${k}"><i style="background:#${PARTS[k].c.toString(16).padStart(6,'0')}"></i><span>${PARTS[k].n}</span><em>${PARTS[k].price}</em></button>`).join('');
+  const own=S.crafts.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  return `<div class="ed">
+   <aside><div class="palette">${pal}<button class="part ${ED.tool==='erase'?'on':''}" data-p="erase"><i style="background:#0b1522"></i><span>Ластик</span><em>ПКМ</em></button></div>
+    <div class="pinfo" id="pinfo"></div>
+    <label class="opt"><input type="checkbox" id="sym" ${ED.sym?'checked':''}> Зеркально по оси</label></aside>
+   <div class="board"><canvas id="grid" width="450" height="630"></canvas></div>
+   <aside><input id="nm" maxlength="24" value="${esc(ED.name)}" aria-label="Название машины">
+    <div class="prev"><canvas id="prev"></canvas></div>
+    <div class="stat" id="stats"></div><ul class="msgs" id="msgs"></ul>
+    <div class="edbtns"><button class="btn pri" id="save">Собрать</button><button class="btn" id="clr">Очистить</button>
+     <select class="btn" id="tpl" aria-label="Взять за основу"><option value="">Взять за основу…</option>${own}</select></div>
+    <p class="note" style="margin-bottom:0">Вид сверху. Нос машины наверху. ЛКМ ставит деталь, ПКМ стирает. Все детали должны касаться кабины гранью.</p></aside></div>`;
+}
+function edCellsArr(){return [...ED.cells.values()];}
+function edPlace(x,z,t){
+  const ks=[[x,z]];if(ED.sym&&t!=='cockpit'&&x!==(GW-1)/2)ks.push([GW-1-x,z]);
+  for(const [a,b] of ks){const k=a+','+b;
+    if(t){if(t==='cockpit')for(const [kk,c] of ED.cells)if(c.t==='cockpit')ED.cells.delete(kk);ED.cells.set(k,{x:a,z:b,t});}
+    else ED.cells.delete(k);}
+}
+function glyph(c,t,x,y,s){
+  const col='#'+PARTS[t].c.toString(16).padStart(6,'0');c.fillStyle=col;const p=s*0.1;
+  switch(t){
+   case 'wing':c.fillRect(x,y+s*.15,s,s*.7);break;
+   case 'hstab':c.fillRect(x,y+s*.3,s,s*.4);break;
+   case 'vstab':c.fillRect(x+s*.38,y,s*.24,s);break;
+   case 'boom':c.fillRect(x+s*.38,y,s*.24,s);break;
+   case 'prop':case 'tail':c.beginPath();c.arc(x+s/2,y+s/2,s*.4,0,7);c.fill();c.strokeStyle='#0b1522';c.lineWidth=2;c.beginPath();c.moveTo(x+s*.2,y+s*.5);c.lineTo(x+s*.8,y+s*.5);c.stroke();break;
+   case 'rotor':c.beginPath();c.arc(x+s/2,y+s/2,s*.44,0,7);c.fill();c.strokeStyle='#0b1522';c.lineWidth=2;c.beginPath();c.moveTo(x+s*.15,y+s*.15);c.lineTo(x+s*.85,y+s*.85);c.moveTo(x+s*.85,y+s*.15);c.lineTo(x+s*.15,y+s*.85);c.stroke();break;
+   case 'jet':c.beginPath();c.moveTo(x+s*.5,y+p);c.lineTo(x+s*.9,y+s*.9);c.lineTo(x+s*.1,y+s*.9);c.fill();break;
+   case 'gear':c.fillRect(x+s*.15,y+s*.15,s*.2,s*.7);c.fillRect(x+s*.65,y+s*.15,s*.2,s*.7);c.fillRect(x+s*.3,y+s*.45,s*.4,s*.1);break;
+   case 'cockpit':c.beginPath();c.moveTo(x+s*.5,y+p);c.lineTo(x+s*.9,y+s*.4);c.lineTo(x+s*.8,y+s*.95);c.lineTo(x+s*.2,y+s*.95);c.lineTo(x+s*.1,y+s*.4);c.fill();break;
+   case 'tank':c.fillRect(x+s*.12,y+s*.08,s*.76,s*.84);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x+s*.12,y+s*.45,s*.76,s*.1);break;
+   case 'cargo':c.fillRect(x+p,y+p,s-2*p,s-2*p);c.strokeStyle='rgba(0,0,0,.4)';c.lineWidth=2;c.beginPath();c.moveTo(x+p,y+p);c.lineTo(x+s-p,y+s-p);c.moveTo(x+s-p,y+p);c.lineTo(x+p,y+s-p);c.stroke();break;
+   default:c.fillRect(x+s*.1,y+s*.1,s*.8,s*.8);
+  }
+}
+function drawGrid(){
+  const cv=$('#grid');if(!cv)return;const c=cv.getContext('2d'),s=cv.width/GW;
+  c.fillStyle='#0b1623';c.fillRect(0,0,cv.width,cv.height);
+  c.lineWidth=1;
+  for(let i=0;i<=GW;i++){c.strokeStyle=i%5===0?'#2c4a68':'#17304a';c.beginPath();c.moveTo(i*s+.5,0);c.lineTo(i*s+.5,cv.height);c.stroke();}
+  for(let j=0;j<=GH;j++){c.strokeStyle=j%5===0?'#2c4a68':'#17304a';c.beginPath();c.moveTo(0,j*s+.5);c.lineTo(cv.width,j*s+.5);c.stroke();}
+  c.setLineDash([8,6]);c.strokeStyle='#ffb23e';c.globalAlpha=.55;c.beginPath();c.moveTo(cv.width/2,0);c.lineTo(cv.width/2,cv.height);c.stroke();c.setLineDash([]);c.globalAlpha=1;
+  c.fillStyle='#5d7a99';c.font='600 12px "IBM Plex Mono",monospace';c.fillText('НОС ↑',6,14);
+  for(const k of ED.cells.values())glyph(c,k.t,k.x*s,k.z*s,s);
+}
+function edRefresh(){
+  drawGrid();
+  const cells=edCellsArr(),an=analyze(cells);
+  const st=$('#stats');if(!st)return;
+  st.innerHTML=`<span>Цена деталей</span><span>${fmt(an.cost)} кр</span><span>Тип</span><span>${cells.length?(an.kind==='heli'?'вертолёт':'самолёт'):'—'}</span><span>Масса</span><span>${fmt(an.mass)} кг</span><span>Тяга / вес</span><span>${cells.length?an.twr.toFixed(2):'—'}</span><span>Крылья</span><span>${fmt(an.wingArea)} м²</span><span>Топливо</span><span>${fmt(an.fuelCap)}</span><span>Груз</span><span>${an.cargo} ед.</span>`;
+  const ms=$('#msgs');ms.innerHTML=an.errors.map(e=>`<li class="e">${e}</li>`).join('')+an.warnings.map(e=>`<li>${e}</li>`).join('');
+  const sv=$('#save');
+  const old=ED.editId?(S.crafts.find(x=>x.id===ED.editId)||null):null;
+  const diff=old?an.cost-old.paid:an.cost;
+  sv.textContent=old?(diff>0?`Сохранить · доплата ${fmt(diff)}`:`Сохранить · вернётся ${fmt(-diff*0.5)}`):`Собрать · ${fmt(an.cost)} кр`;
+  sv.disabled=!an.valid||(diff>0&&S.money<diff);
+  pvUpdate(cells,an);
+}
+function edInit(){
+  if(ED.editId&&!S.crafts.find(x=>x.id===ED.editId))ED.editId=null;
+  const cv=$('#grid');let down=false,erase=false;
+  const cellAt=e=>{const r=cv.getBoundingClientRect();return[clamp(Math.floor((e.clientX-r.left)/r.width*GW),0,GW-1),clamp(Math.floor((e.clientY-r.top)/r.height*GH),0,GH-1)];};
+  const apply=e=>{const [x,z]=cellAt(e);edPlace(x,z,(erase||ED.tool==='erase')?null:ED.tool);edRefresh();};
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);down=true;erase=e.button===2;apply(e);});
+  cv.addEventListener('pointermove',e=>{if(down)apply(e);});
+  cv.addEventListener('pointerup',()=>down=false);cv.addEventListener('pointercancel',()=>down=false);
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  $$('.part').forEach(b=>b.addEventListener('click',()=>{ED.tool=b.dataset.p;$$('.part').forEach(x=>x.classList.toggle('on',x===b));pinfo();}));
+  const pinfo=()=>{$('#pinfo').textContent=ED.tool==='erase'?'Стирает деталь под курсором. Правая кнопка мыши делает то же с любой деталью.':PARTS[ED.tool].n+'. '+PARTS[ED.tool].info+' Масса '+PARTS[ED.tool].mass+' кг.';};
+  pinfo();
+  $('#sym').addEventListener('change',e=>ED.sym=e.target.checked);
+  $('#nm').addEventListener('input',e=>ED.name=e.target.value);
+  $('#clr').addEventListener('click',()=>{ED.cells=new Map();edRefresh();});
+  $('#tpl').addEventListener('change',e=>{const c=S.crafts.find(x=>x.id===e.target.value);if(!c)return;ED.cells=new Map();for(const k of c.cells)ED.cells.set(k.x+','+k.z,{...k});ED.editId=null;ED.name=c.name+' 2';$('#nm').value=ED.name;e.target.value='';edRefresh();toast('Чертёж скопирован как новый');});
+  $('#save').addEventListener('click',()=>{
+    const cells=edCellsArr(),an=analyze(cells);if(!an.valid)return;
+    const name=(ED.name||'Без имени').trim()||'Без имени';
+    if(ED.editId&&!S.crafts.find(x=>x.id===ED.editId))ED.editId=null;
+    if(ED.editId){const c=S.crafts.find(x=>x.id===ED.editId),d=an.cost-c.paid;if(d>0){if(S.money<d)return;S.money-=d;}else S.money+=Math.floor(-d*0.5);c.cells=cells;c.name=name;c.paid=an.cost;S.active=c.id;}
+    else{if(S.money<an.cost){toast('Не хватает кредитов');return;}S.money-=an.cost;const c=mkCraft(name,cells);S.crafts.push(c);S.active=c.id;}
+    saveS();toast('Машина «'+name+'» готова и стоит в ангаре');go('hangar');
+  });
+  edRefresh();
+}
+
+/* ---------- 3D модель машины ---------- */
+function buildCraft(cells,an){
+  const g=new THREE.Group(),cx=(GW-1)/2,s=CELL,mats={},anim={props:[],rotors:[],tails:[],flames:[]};
+  const mat=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+  const box=(w,h,d,col,x,y,z,par)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(col));m.position.set(x,y,z);par.add(m);return m;};
+  const cyl=(r,l,col,x,y,z,par,rx,rz)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,12),mat(col));m.position.set(x,y,z);m.rotation.x=rx||0;m.rotation.z=rz||0;par.add(m);return m;};
+  for(const c of cells){
+    const p=PARTS[c.t],cell=new THREE.Group();
+    cell.position.set((c.x-cx)*s-an.comX,0,c.z*s-an.comZ);g.add(cell);
+    switch(c.t){
+      case 'cockpit':box(.86*s,.7*s,1.05*s,p.c,0,0,0,cell);box(.6*s,.4*s,.62*s,0x8fdcff,0,.4*s,-.1*s,cell);break;
+      case 'body':box(.8*s,.66*s,s,p.c,0,0,0,cell);break;
+      case 'boom':box(.22*s,.22*s,s,p.c,0,0,0,cell);break;
+      case 'wing':box(s,.1*s,1.15*s,p.c,0,.06*s,0,cell);break;
+      case 'hstab':box(s,.08*s,.7*s,p.c,0,.05*s,0,cell);break;
+      case 'vstab':box(.09*s,.95*s,.95*s,p.c,0,.45*s,.05*s,cell);break;
+      case 'tank':box(.82*s,.66*s,s,p.c,0,0,0,cell);box(.84*s,.12*s,.3*s,0xffd2b8,0,.1*s,0,cell);break;
+      case 'cargo':box(.9*s,.8*s,1.05*s,p.c,0,0,0,cell);box(.92*s,.1*s,.2*s,0x6d4b2a,0,0,0,cell);break;
+      case 'gear':box(.5*s,.3*s,.8*s,0x4a5260,0,-.05*s,0,cell);box(.08*s,.7*s,.08*s,0x9aa4b3,0,-.5*s,0,cell);cyl(.25*s,.16*s,p.c,0,-.7*s,0,cell,0,Math.PI/2);break;
+      case 'prop':{box(.5*s,.5*s,.8*s,p.c,0,0,0,cell);const pg=new THREE.Group();pg.position.set(0,0,-.5*s);box(.1*s,1.6*s,.04*s,0xe9edf2,0,0,0,pg);box(1.6*s,.1*s,.04*s,0xe9edf2,0,0,0,pg);cell.add(pg);anim.props.push(pg);break;}
+      case 'jet':{cyl(.32*s,.95*s,p.c,0,0,0,cell,Math.PI/2);cyl(.2*s,.1*s,0x15191f,0,0,.5*s,cell,Math.PI/2);
+        const f=new THREE.Mesh(new THREE.ConeGeometry(.2*s,1.2*s,8),new THREE.MeshBasicMaterial({color:0xffa640,transparent:true,opacity:.85}));f.rotation.x=-Math.PI/2;f.position.set(0,0,1.1*s);f.visible=false;cell.add(f);anim.flames.push(f);break;}
+      case 'rotor':{box(.7*s,.55*s,.8*s,0x2f9d90,0,0,0,cell);cyl(.07*s,.5*s,0x1c2a35,0,.5*s,0,cell);const rg=new THREE.Group();rg.position.set(0,.78*s,0);box(2.4*s,.03*s,.14*s,0xdfe7ef,0,0,0,rg);box(.14*s,.03*s,2.4*s,0xdfe7ef,0,0,0,rg);cell.add(rg);anim.rotors.push(rg);break;}
+      case 'tail':{box(.22*s,.22*s,s,0x2a6d66,0,0,0,cell);const tg=new THREE.Group();tg.position.set(.22*s,.1*s,0);box(.03*s,1.1*s,.1*s,0xdfe7ef,0,0,0,tg);box(.03*s,.1*s,1.1*s,0xdfe7ef,0,0,0,tg);cell.add(tg);anim.tails.push(tg);break;}
+    }
+  }
+  g.userData.anim=anim;g.userData.mats=mats;return g;
+}
+function disposeGroup(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();});if(g.userData.mats)Object.values(g.userData.mats).forEach(m=>m.dispose());}
+function addLights(sc){sc.add(new THREE.HemisphereLight(0xcfe4ff,0x3b4a3a,0.75));const d=new THREE.DirectionalLight(0xfff3dd,0.9);d.position.set(5,8,4);sc.add(d);}
+
+/* ---------- предпросмотр ---------- */
+const PV={r:null,sc:null,cam:null,g:null,on:false};
+function pvStart(){
+  const cv=$('#prev');if(!cv||PV.on)return;
+  try{PV.r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){cv.replaceWith(Object.assign(document.createElement('p'),{className:'note',textContent:'3D-просмотр недоступен: нет WebGL'}));return;}
+  PV.sc=new THREE.Scene();addLights(PV.sc);PV.cam=new THREE.PerspectiveCamera(40,2,0.1,200);PV.on=true;PV.g=null;
+  const loop=()=>{if(!PV.on)return;requestAnimationFrame(loop);const cv2=PV.r.domElement;const w=cv2.clientWidth,h=cv2.clientHeight;if(cv2.width!==w||cv2.height!==h){PV.r.setSize(w,h,false);PV.cam.aspect=w/h;PV.cam.updateProjectionMatrix();}
+    if(PV.g){PV.g.rotation.y+=0.012;const a=PV.anim;if(a){a.props.forEach(p=>p.rotation.z+=.5);a.rotors.forEach(p=>p.rotation.y+=.4);a.tails.forEach(p=>p.rotation.x+=.5);}}
+    PV.r.render(PV.sc,PV.cam);};
+  loop();
+}
+function pvStop(){if(!PV.on)return;PV.on=false;if(PV.g){disposeGroup(PV.g);PV.g=null;}try{PV.r.dispose();PV.r.forceContextLoss();}catch(e){}PV.r=null;}
+function pvUpdate(cells,an){
+  if(!PV.on)pvStart();if(!PV.on)return;
+  if(PV.g){PV.sc.remove(PV.g);disposeGroup(PV.g);PV.g=null;PV.anim=null;}
+  if(!cells.length)return;
+  const wrap=new THREE.Group();const m=buildCraft(cells,an);wrap.add(m);wrap.userData.mats=m.userData.mats;PV.g=wrap;PV.anim=m.userData.anim;PV.sc.add(wrap);
+  const d=Math.max(8,an.size)*1.35;PV.cam.position.set(0,d*0.55,d);PV.cam.lookAt(0,0,0);
+}
+
+/* ---------- мир ---------- */
+function hash(i,j,k){let h=(i*374761393+j*668265263+k*1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295;}
+function vnoise(x,y,z){const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z),xf=x-xi,yf=y-yi,zf=z-zi;const f=t=>t*t*(3-2*t),u=f(xf),v=f(yf),w=f(zf);
+  const l=(a,b,t)=>a+(b-a)*t;
+  return l(l(l(hash(xi,yi,zi),hash(xi+1,yi,zi),u),l(hash(xi,yi+1,zi),hash(xi+1,yi+1,zi),u),v),l(l(hash(xi,yi,zi+1),hash(xi+1,yi,zi+1),u),l(hash(xi,yi+1,zi+1),hash(xi+1,yi+1,zi+1),u),v),w);}
+function fbm(x,y,z){return(vnoise(x,y,z)*0.55+vnoise(x*2.1,y*2.1,z*2.1)*0.3+vnoise(x*4.3,y*4.3,z*4.3)*0.15)*2-1;}
+const BASE=new V3(0,1,0),FWD=new V3(0,0,-1),RGT=new V3(1,0,0);
+function terrain(d){
+  const n=fbm(d.x*3+7,d.y*3,d.z*3),e=fbm(d.x*14,d.y*14+3,d.z*14),ang=d.angleTo(BASE);
+  const nn=ang<0.45?Math.max(n,0.05)*(ang/0.45)+0.05*(1-ang/0.45):n;
+  return{n:nn,e};
+}
+function terrainColor(d){
+  const t=terrain(d),c=new THREE.Color();
+  if(d.y<-0.88)return c.setHex(0xe9f1f7).offsetHSL(0,0,t.e*0.03);
+  if(t.n<-0.33)c.setHex(0x86c3df);
+  else if(t.n<-0.24)c.setHex(0xd9c68e);
+  else if(t.n<0.3)c.setHex(0x73b05c);
+  else if(t.n<0.5)c.setHex(0x3f8a4c);
+  else c.setHex(0x8d9199);
+  c.offsetHSL(0,0,t.e*0.05);return c;
+}
+const W={ready:false};
+function makeStrip(c,f,len,wid,h,color,lit){
+  const segs=Math.max(1,Math.ceil(len/20)),pos=[];const ps=[];
+  for(let i=0;i<=segs;i++){const s=-len/2+len*i/segs,th=s/R_PLANET;
+    const d=c.clone().multiplyScalar(Math.cos(th)).addScaledVector(f,Math.sin(th));
+    const t=c.clone().multiplyScalar(-Math.sin(th)).addScaledVector(f,Math.cos(th));
+    const r=new V3().crossVectors(t,d).normalize();
+    ps.push([d.clone().multiplyScalar(R_PLANET).addScaledVector(r,-wid/2).normalize().multiplyScalar(R_PLANET+h),d.clone().multiplyScalar(R_PLANET).addScaledVector(r,wid/2).normalize().multiplyScalar(R_PLANET+h)]);}
+  for(let i=0;i<segs;i++){const a=ps[i],b=ps[i+1];pos.push(a[0],a[1],b[0],a[1],b[1],b[0]);}
+  const arr=[];pos.forEach(p=>arr.push(p.x,p.y,p.z));
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));return m;
+}
+function makeDisc(c,r,h,color){
+  const e1=new V3().crossVectors(c,Math.abs(c.y)>0.9?new V3(1,0,0):new V3(0,1,0)).normalize(),e2=new V3().crossVectors(c,e1).normalize();
+  const arr=[],N=28,P=i=>{const a=i/N*Math.PI*2;return c.clone().multiplyScalar(R_PLANET).addScaledVector(e1,Math.cos(a)*r).addScaledVector(e2,Math.sin(a)*r).normalize().multiplyScalar(R_PLANET+h);};
+  const C=c.clone().multiplyScalar(R_PLANET+h);
+  for(let i=0;i<N;i++){const a=P(i),b=P(i+1);arr.push(C.x,C.y,C.z,a.x,a.y,a.z,b.x,b.y,b.z);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();
+  return new THREE.Mesh(g,new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+}
+const dirAt=(h,d)=>{const th=d/R_PLANET,hr=h*Math.PI/180;const t=FWD.clone().multiplyScalar(Math.cos(hr)).addScaledVector(RGT,Math.sin(hr));return BASE.clone().multiplyScalar(Math.cos(th)).addScaledVector(t,Math.sin(th)).normalize();};
+function buildWorld(){
+  const sc=new THREE.Scene();W.sc=sc;
+  W.sky=new THREE.Color(0x8cc4ef);sc.background=W.sky.clone();sc.fog=new THREE.Fog(0x8cc4ef,500,2200);
+  addLights(sc);
+  const geo=new THREE.IcosahedronGeometry(R_PLANET,22);const p=geo.attributes.position,col=[];
+  for(let i=0;i<p.count;i+=3){const cen=new V3().set((p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,(p.getY(i)+p.getY(i+1)+p.getY(i+2))/3,(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3).normalize();const c=terrainColor(cen);for(let k=0;k<3;k++)col.push(c.r,c.g,c.b);}
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
+  sc.add(new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true})));
+  // полоса
+  sc.add(makeStrip(BASE,FWD,270,16,0.14,0x3a3f48));
+  const dash=new THREE.Group();for(let s=-120;s<=120;s+=24){const th=s/R_PLANET;const d=BASE.clone().multiplyScalar(Math.cos(th)).addScaledVector(FWD,Math.sin(th)).normalize();const t=BASE.clone().multiplyScalar(-Math.sin(th)).addScaledVector(FWD,Math.cos(th));dash.add(makeStrip(d,t,10,0.7,0.2,0xf2f2f2));}
+  sc.add(dash);
+  // ангар и вышка
+  const mkB=(w,h,d,col,hd,dist)=>{const dir=dirAt(hd,dist),m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));m.position.copy(dir).multiplyScalar(R_PLANET+h/2);m.quaternion.setFromUnitVectors(new V3(0,1,0),dir);sc.add(m);return m;};
+  mkB(26,9,18,0xb8c2cf,90,60);mkB(5,16,5,0xe5e9ee,90,95);mkB(7,3,7,0xffb23e,90,95).translateY(8);
+  // деревья и камни
+  const trees=[],rocks=[];let tries=0;
+  const pads=[];MISSIONS.forEach(m=>m.wp.forEach(w=>{if(w.k==='land')pads.push(dirAt(w.h,w.d));}));
+  let seed=12345;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  while(trees.length<900&&tries++<6000){
+    const d=new V3(rnd()*2-1,rnd()*2-1,rnd()*2-1);if(d.lengthSq()>1||d.lengthSq()<0.01)continue;d.normalize();
+    if(d.angleTo(BASE)<0.34)continue;if(pads.some(q=>q.angleTo(d)<0.065))continue;
+    const t=terrain(d);if(d.y<-0.88)continue;
+    if(t.n>-0.18&&t.n<0.5)trees.push(d);else if(t.n>=0.5&&rocks.length<160)rocks.push(d);
+  }
+  const tm=new THREE.InstancedMesh(new THREE.ConeGeometry(1.7,6,6),new THREE.MeshLambertMaterial({color:0x2f7a3f}),trees.length),dm=new THREE.Object3D();
+  trees.forEach((d,i)=>{const k=0.7+rnd()*0.9;dm.position.copy(d).multiplyScalar(R_PLANET+3*k);dm.quaternion.setFromUnitVectors(new V3(0,1,0),d);dm.scale.set(k,k,k);dm.updateMatrix();tm.setMatrixAt(i,dm.matrix);});
+  sc.add(tm);
+  const rm=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.4,0),new THREE.MeshLambertMaterial({color:0x8a8e96}),rocks.length);
+  rocks.forEach((d,i)=>{const k=0.6+rnd()*1.6;dm.position.copy(d).multiplyScalar(R_PLANET+0.6*k);dm.quaternion.setFromUnitVectors(new V3(0,1,0),d);dm.scale.set(k,k*0.8,k);dm.updateMatrix();rm.setMatrixAt(i,dm.matrix);});
+  sc.add(rm);
+  // облака
+  const cm=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.92}),46);
+  for(let i=0;i<46;i++){const d=new V3(rnd()*2-1,rnd()*2-1,rnd()*2-1).normalize();dm.position.copy(d).multiplyScalar(R_PLANET+110+rnd()*110);dm.quaternion.setFromUnitVectors(new V3(0,1,0),d).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),rnd()*6));dm.scale.set(22+rnd()*26,6+rnd()*5,14+rnd()*20);dm.updateMatrix();cm.setMatrixAt(i,dm.matrix);}
+  sc.add(cm);
+  W.dyn=new THREE.Group();sc.add(W.dyn);W.ready=true;
+}
+
+/* ---------- полёт ---------- */
+let gl=null,cam=null,fl=null,craftG=null,mis=null,wps=[],boom=null;
+const FLY={running:false,paused:false,far:false,t:0,ended:false,hint:0,camUp:new V3(0,1,0)};
+const MS={x:0,y:0,seen:false};
+const IN={pitch:0,roll:0,yaw:0,tUp:0,tDown:0,keys:{},touchPitch:0,touchRoll:0,touchYaw:0};
+function ensureGL(){
+  if(gl)return true;
+  try{gl=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true});}catch(e){toast('Для полёта нужен WebGL, а он недоступен в этом браузере');return false;}
+  gl.setPixelRatio(Math.min(devicePixelRatio||1,2));cam=new THREE.PerspectiveCamera(65,1,0.3,6000);
+  if(!W.ready)buildWorld();
+  addEventListener('resize',resizeGL);resizeGL();return true;
+}
+function resizeGL(){if(!gl)return;const w=innerWidth,h=innerHeight;gl.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+function clearDyn(){while(W.dyn.children.length){const o=W.dyn.children.pop();o.traverse&&o.traverse(x=>{if(x.geometry)x.geometry.dispose();});}craftG=null;wps=[];boom=null;}
+function startFlight(mid){
+  const c=activeCraft();if(!c)return;const an=analyze(c.cells);if(!an.valid){toast('Эта машина не готова к полёту');return;}
+  if(!ensureGL())return;
+  clearDyn();
+  mis=mid?MISSIONS.find(m=>m.id===mid):null;
+  fl=new Flight(an,mis?mis.cargo:0);fl.craft=c;
+  const th=-110/R_PLANET,dir=BASE.clone().multiplyScalar(Math.cos(th)).addScaledVector(FWD,Math.sin(th)).normalize();
+  const tg=BASE.clone().multiplyScalar(-Math.sin(th)).addScaledVector(FWD,Math.cos(th)).normalize();
+  fl.place(dir,tg);
+  craftG=buildCraft(c.cells,an);W.dyn.add(craftG);
+  // путевые точки
+  let prev=fl.pos.clone();
+  if(mis)mis.wp.forEach((w,i)=>{
+    const d=dirAt(w.h,w.d),o=new THREE.Group(),land=w.k==='land';
+    const pos=d.clone().multiplyScalar(R_PLANET+(land?0:w.a));
+    const mat=new THREE.MeshBasicMaterial({color:0xffb23e,transparent:true,opacity:0.9});
+    const beamH=land?120:w.a+90;
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,beamH,6),new THREE.MeshBasicMaterial({color:0xffb23e,transparent:true,opacity:0.22,depthWrite:false}));
+    beam.position.copy(d).multiplyScalar(R_PLANET+beamH/2);beam.quaternion.setFromUnitVectors(new V3(0,1,0),d);o.add(beam);
+    let r=18;
+    if(land&&w.d===0){r=24;}
+    else if(land){const f=new V3().crossVectors(d,Math.abs(d.y)>0.9?new V3(1,0,0):new V3(0,1,0)).normalize();
+      const a=makeDisc(d,24,0.16,0xe8a93c),b=makeDisc(d,19.5,0.2,0x2f3540);o.add(a,b);
+      const h1=makeStrip(d,f,12,2,0.24,0xf2f2f2),t2=new V3().crossVectors(d,f).normalize();o.add(h1,makeStrip(d,t2,12,2,0.24,0xf2f2f2));r=24;}
+    else{const ring=new THREE.Mesh(new THREE.TorusGeometry(r,0.9,8,36),mat);ring.position.copy(pos);const t=pos.clone().sub(prev).normalize();if(t.lengthSq()<0.1)t.set(0,0,1);ring.quaternion.setFromUnitVectors(new V3(0,0,1),t);o.add(ring);}
+    W.dyn.add(o);wps.push({k:w.k,pos:land?d.clone().multiplyScalar(R_PLANET):pos,dir:d,r,grp:o,mat,beam});
+    prev=pos;
+  });
+  mis&&(mis.i=0);
+  FLY.i=0;FLY.t=0;FLY.hold=0;FLY.ended=false;FLY.paused=false;FLY.strand=0;FLY.hint=12;
+  wpState();
+  document.body.classList.add('flying');
+  $('#app').style.display='none';$('#gl').style.display='block';$('#hud').hidden=false;
+  const touch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;$('#touch').hidden=!touch;$('#hud').classList.toggle('tc',touch);
+  $('#hint').innerHTML=an.kind==='heli'
+   ?'Мышь ведёт машину к курсору (W/A/S/D/Q/E отключают её, шевельни мышь чтобы вернуть) · <kbd>Shift</kbd>/<kbd>C</kbd> общий шаг · <kbd>M</kbd> мышь вкл/выкл · <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> ручной режим · <kbd>Q</kbd><kbd>E</kbd> поворот · <kbd>T</kbd> автостабилизация'
+   :'Мышь ведёт самолёт к курсору (W/A/S/D/Q/E отключают её, шевельни мышь чтобы вернуть) · <kbd>Shift</kbd> газ · <kbd>C</kbd> меньше · <kbd>Пробел</kbd> тормоз · <kbd>M</kbd> мышь вкл/выкл · <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> ручной режим · <kbd>V</kbd> камера';
+  if(touch)$('#hint').innerHTML='Слева стик: наклон и крен. Справа рычаг газа, ⟲ ⟳ руль, SAS автостабилизация.';
+  $('#hint').style.display='block';
+  FLY.camUp.set(0,1,0);MOUSE.active=false;setMouse(S.mouse!==false&&!touch);
+  updateCraftMesh(0);updateCam(0,true);
+  FLY.running=true;last=performance.now();acc=0;const my=++loopId;requestAnimationFrame(t=>loop(t,my));
+}
+function wpState(){wps.forEach((w,i)=>{w.grp.visible=i>=FLY.i;const act=i===FLY.i;if(w.mat)w.mat.opacity=act?0.95:0.3;w.beam.material.opacity=act?0.3:0.08;});}
+function endFlight(){
+  FLY.running=false;document.body.classList.remove('flying');MOUSE.active=false;
+  $('#app').style.display='';$('#gl').style.display='none';$('#hud').hidden=true;$('#ov').style.display='none';
+  for(const k in IN.keys)IN.keys[k]=false;
+  go(mis?'missions':'hangar');
+}
+function showOv(html){$('#ovbox').innerHTML=html;$('#ov').style.display='flex';}
+function finish(ok,reason){
+  if(FLY.ended)return;FLY.ended=true;S.stats=S.stats||{};
+  let txt='',pay=0;
+  if(ok){const first=!S.done[mis.id];pay=first?mis.reward:Math.round(mis.reward*0.4);S.money+=pay;S.done[mis.id]=true;txt=`<h2 style="color:var(--green)">Миссия выполнена</h2><p class="mut">${esc(mis.name)}</p><div class="big" style="color:var(--amber)">+${fmt(pay)} кр</div>`;}
+  else{const c=fl.craft;let fee=0;if(fl.crashed){fee=Math.max(100,Math.round(c.paid*0.08));fee=Math.min(fee,S.money);S.money-=fee;}
+    txt=`<h2 style="color:var(--red)">${fl.crashed?'Авария':'Миссия провалена'}</h2><p>${esc(reason)}</p>${fee?`<div class="big" style="color:var(--red)">−${fmt(fee)} кр</div><p class="note">Стоимость ремонта</p>`:''}`;}
+  saveS();
+  const delay=fl.crashed?900:0;setTimeout(()=>showOv(`${txt}<div class="btns"><button class="btn pri" id="ovok">В ангар</button><button class="btn" id="ovagain">Ещё раз</button></div>`),delay);
+  setTimeout(()=>{const a=$('#ovok'),b=$('#ovagain');if(a)a.onclick=endFlight;if(b)b.onclick=()=>{$('#ov').style.display='none';const id=mis?mis.id:null;FLY.running=false;startFlight(id);};},delay+50);
+}
+function missionTick(dt){
+  if(!mis||FLY.ended)return;
+  FLY.t+=dt;
+  if(mis.limit&&FLY.t>mis.limit){finish(false,'Время вышло.');return;}
+  if(fl.crashed){finish(false,fl.reason+'.');return;}
+  const w=wps[FLY.i];
+  if(w.k==='ring'){if(fl.pos.distanceTo(w.pos)<w.r)advance();}
+  else{
+    const arc=Math.acos(clamp(fl.pos.clone().normalize().dot(w.dir),-1,1))*R_PLANET;
+    if(fl.onGround&&arc<w.r&&fl.spd<1.3){FLY.hold+=dt;if(FLY.hold>0.8)advance();}else FLY.hold=0;
+    if(fl.fuel<=0&&fl.onGround&&fl.spd<0.8){FLY.strand+=dt;if(FLY.strand>2.5)finish(false,'Топливо кончилось вдали от цели.');}else FLY.strand=0;
+  }
+}
+function advance(){FLY.i++;FLY.hold=0;if(FLY.i>=wps.length){finish(true);return;}wpState();toast('Точка пройдена');}
+let last=0,acc=0,loopId=0;const HS=1/120;
+function loop(ts,id){
+  if(!FLY.running||id!==loopId)return;requestAnimationFrame(t=>loop(t,id));
+  const dt=Math.min(0.05,(ts-last)/1000||0);last=ts;
+  if(!FLY.paused){acc+=dt;let n=0;while(acc>=HS&&n++<12){simStep(HS);acc-=HS;}}
+  draw(dt);
+}
+function simStep(h){
+  const k=IN.keys;
+  const pitch=((k.KeyS||k.ArrowDown?1:0)-(k.KeyW||k.ArrowUp?1:0))*(IN.inv?-1:1)+IN.touchPitch;
+  const roll=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0)+IN.touchRoll;
+  const yaw=(k.KeyE?1:0)-(k.KeyQ?1:0)+IN.touchYaw;
+  const tu=(k.ShiftLeft||k.ShiftRight||k.KeyR?1:0)-(k.KeyC||k.KeyF?1:0);
+  fl.thr=clamp(fl.thr+tu*0.5*h,0,1);
+  const ma=mouseAimDemand();
+  const mp=pitch+ma.p,mr=roll+ma.r,my=yaw;
+  fl.brake=!!k.Space;
+  if(fl.crashed&&!FLY.ended&&!mis){FLY.ended=true;setTimeout(()=>showOv('<h2 style="color:var(--red)">Авария</h2><p>'+esc(fl.reason)+'</p><div class="btns"><button class="btn pri" id="ovok">В ангар</button></div>'),900);setTimeout(()=>{const a=$('#ovok');if(a)a.onclick=endFlight;},950);}
+  fl.step(h,{pitch:clamp(mp,-1,1),roll:clamp(mr,-1,1),yaw:clamp(my,-1,1)});
+  if(fl.crashed&&!boom){boom=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),new THREE.MeshBasicMaterial({color:0xff8a2a,transparent:true,opacity:0.9}));boom.position.copy(fl.pos);boom.userData.t=0;W.dyn.add(boom);craftG.visible=false;}
+  missionTick(h);
+}
+function updateCraftMesh(dt){
+  craftG.position.copy(fl.pos);craftG.quaternion.copy(fl.q);
+  const a=craftG.userData.anim,t=fl.fuel>0?fl.thr:0;
+  a.props.forEach(p=>p.rotation.z+=dt*(8+t*80));a.rotors.forEach(p=>p.rotation.y+=dt*(t>0.02?(10+t*26):2));a.tails.forEach(p=>p.rotation.x+=dt*(t>0.02?30:0));
+  a.flames.forEach(f=>{f.visible=t>0.05;f.scale.set(1,1+t*0.6+Math.random()*0.2,1);});
+}
+function updateCam(dt,snap){
+  const s=Math.max(1,fl.an.size/12),back=(FLY.far?30:16)*s,upH=(FLY.far?10:5.5)*s;
+  const des=fl.pos.clone().add(new V3(0,upH,back).applyQuaternion(fl.q));
+  cam.position.lerp(des,snap?1:1-Math.exp(-7*dt));
+  const up=fl.pos.clone().normalize();
+  // камера почти не кренится вслед за самолётом, так мышь работает корректно
+  const cu=new V3(0,1,0).applyQuaternion(fl.q).lerp(up,0.65).normalize();
+  FLY.camUp.lerp(cu,snap?1:1-Math.exp(-5*dt)).normalize();cam.up.copy(FLY.camUp);
+  cam.lookAt(fl.pos.clone().add(new V3(0,0.4*s,-10*s).applyQuaternion(fl.q)));
+  if(cam.position.length()<R_PLANET+2)cam.position.setLength(R_PLANET+2);
+}
+const skyLo=new THREE.Color(0x8cc4ef),skyHi=new THREE.Color(0x050914);
+function draw(dt){
+  updateCraftMesh(dt);updateCam(dt,false);
+  if(boom){boom.userData.t+=dt;const t=boom.userData.t;boom.scale.setScalar(2+t*14);boom.material.opacity=Math.max(0,0.9-t*0.8);}
+  const f=clamp(fl.hgt/520,0,1);W.sc.background.copy(skyLo).lerp(skyHi,Math.pow(f,0.8));W.sc.fog.color.copy(W.sc.background);W.sc.fog.far=2200+f*2000;
+  gl.render(W.sc,cam);
+  // HUD
+  $('#gs').textContent=fmt(fl.spd);$('#ga').textContent=fmt(Math.max(0,fl.hgt));
+  $('#gt').textContent=Math.round(fl.thr*100)+'%';$('#gtb').style.width=fl.thr*100+'%';
+  const fp=fl.fuel/fl.an.fuelCap;$('#gf').textContent=Math.round(fp*100)+'%';$('#gfb').style.width=fp*100+'%';$('#gfb').style.background=fp<0.15?'var(--red)':'';
+  $('#thri').style.height=fl.thr*100+'%';
+  $('#tsas').style.background=fl.sas?'rgba(255,178,62,.5)':'rgba(255,255,255,.12)';
+  if(FLY.hint>0){FLY.hint-=dt;if(FLY.hint<=0)$('#hint').style.display='none';}
+  const ot=$('#otitle'),ox=$('#otext'),mkEl=$('#mk');
+  if(mis&&!FLY.ended){
+    const w=wps[FLY.i];const dist=fl.pos.distanceTo(w.pos);
+    ot.textContent=mis.name;
+    ox.textContent=(w.k==='ring'?'Кольцо ':'Посадка ')+(FLY.i+1)+' из '+wps.length+' · '+fmt(dist)+' м'+(w.k==='land'?(FLY.hold>0?' · стой':(fl.onGround&&fl.spd>1.3?' · тормоз: Пробел':'')):'');
+    $('#timer').textContent=mis.limit?Math.max(0,Math.ceil(mis.limit-FLY.t))+' с':Math.floor(FLY.t/60)+':'+String(Math.floor(FLY.t%60)).padStart(2,'0');
+    const tp=w.pos.clone();if(w.k==='land')tp.addScaledVector(w.dir,8);
+    const v=tp.clone().project(cam);let sx=v.x,sy=v.y;if(v.z>1){sx=-sx;sy=-sy;}
+    const W2=innerWidth,H2=innerHeight,m=46;let px=(sx*0.5+0.5)*W2,py=(-sy*0.5+0.5)*H2;
+    px=clamp(px,m,W2-m);py=clamp(py,m+50,H2-m-90);mkEl.style.display='block';mkEl.style.left=px+'px';mkEl.style.top=py+'px';$('#mkd').textContent=fmt(dist)+' м';
+  }else if(!mis){ot.textContent='Свободный полёт';ox.textContent='Планета Ø 1000 м. Длина экватора около 3,1 км.';mkEl.style.display='none';$('#timer').textContent='';}
+  else mkEl.style.display='none';
+}
+/* ввод */
+const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+const MOUSE={x:0,y:0,active:false};
+const AIMKEYS=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch')return;
+  MOUSE.x=(e.clientX/innerWidth)*2-1;MOUSE.y=(e.clientY/innerHeight)*2-1;
+  if(FLY.running&&!FLY.paused&&FLY.mouse)MOUSE.active=true;
+});
+function mouseAimDemand(){
+  if(TOUCH||!FLY.mouse||!MOUSE.active||fl.crashed)return{p:0,r:0};
+  const dz=0.08;
+  const dead=v=>Math.abs(v)<dz?0:(v-Math.sign(v)*dz)/(1-dz);
+  const ax=dead(MOUSE.x),ay=dead(MOUSE.y);
+  if(ax===0&&ay===0)return{p:0,r:0};
+  ndc.set(MOUSE.x,-MOUSE.y);
+  ray.setFromCamera(ndc,cam);
+  const qi=fl.q.clone().invert();
+  const t=ray.ray.direction.clone().applyQuaternion(qi);
+  const pitchErr=Math.atan2(t.y,Math.max(0.15,-t.z));
+  const rollErr=Math.atan2(t.x,Math.max(0.05,Math.hypot(t.y,t.z)));
+  return{p:clamp(pitchErr*2.2,-1,1),r:clamp(rollErr*2.2,-1,1)};
+}
+function setMouse(on){FLY.mouse=!!on;S.mouse=!!on;saveS();$('#mbtn').classList.toggle('on',FLY.mouse);if(!FLY.mouse)MOUSE.active=false;}
+$('#mbtn').addEventListener('click',()=>{setMouse(!FLY.mouse);toast('Мышь: '+(FLY.mouse?'вкл':'выкл'));});
+const GAMEKEYS=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyR','KeyF','KeyC','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight']);
+addEventListener('keydown',e=>{
+  if(!FLY.running)return;
+  if(e.ctrlKey||e.metaKey||e.altKey){e.preventDefault();return;}
+  if(GAMEKEYS.has(e.code)){IN.keys[e.code]=true;e.preventDefault();}
+  if(AIMKEYS.has(e.code))MOUSE.active=false;
+  if(e.repeat)return;
+  if(e.code==='KeyT'){fl.sas=!fl.sas;toast('Автостабилизация: '+(fl.sas?'вкл':'выкл'));}
+  else if(e.code==='KeyV')FLY.far=!FLY.far;
+  else if(e.code==='KeyM'){setMouse(!FLY.mouse);toast('Мышь: '+(FLY.mouse?'вкл':'выкл'));}
+  else if(e.code==='KeyI'){IN.inv=!IN.inv;toast('Тангаж: '+(IN.inv?'W вверх, S вниз':'S на себя, W от себя'));}
+  else if(e.code==='KeyZ')fl.thr=1;else if(e.code==='KeyX')fl.thr=0;
+  else if(e.code==='Escape'||e.code==='KeyP')pause(!FLY.paused);
+});
+addEventListener('keyup',e=>{if(GAMEKEYS.has(e.code))IN.keys[e.code]=false;});
+addEventListener('blur',()=>{for(const k in IN.keys)IN.keys[k]=false;if(FLY.running&&!FLY.ended)pause(true);});
+function pause(on){
+  if(FLY.ended)return;FLY.paused=on;
+  if(on){showOv('<h2>Пауза</h2><div class="btns"><button class="btn pri" id="pc">Продолжить</button><button class="btn warn" id="px">Вернуться в ангар</button></div>');$('#pc').onclick=()=>pause(false);$('#px').onclick=endFlight;}
+  else{$('#ov').style.display='none';last=performance.now();}
+}
+$('#pbtn').addEventListener('click',()=>pause(!FLY.paused));
+addEventListener('beforeunload',e=>{if(FLY.running&&!FLY.ended){e.preventDefault();e.returnValue='';return '';}});
+$('#fsbtn').addEventListener('click',async()=>{
+  try{
+    if(document.fullscreenElement){await document.exitFullscreen();return;}
+    await document.documentElement.requestFullscreen();
+    if(navigator.keyboard&&navigator.keyboard.lock)await navigator.keyboard.lock(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyR','KeyF','KeyC','Escape']);
+    toast('Полный экран: клавиши игры перехвачены, Ctrl+W больше не закроет вкладку');
+  }catch(err){toast('Полный экран здесь недоступен');}
+});
+/* сенсорное управление */
+(function(){
+  const st=$('#stick'),kn=$('#knob');let sid=null;
+  const mv=e=>{const r=st.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}kn.style.transform=`translate(${dx*40}px,${dy*40}px)`;IN.touchRoll=dx;IN.touchPitch=dy;};
+  st.addEventListener('pointerdown',e=>{sid=e.pointerId;st.setPointerCapture(sid);mv(e);});
+  st.addEventListener('pointermove',e=>{if(e.pointerId===sid)mv(e);});
+  const up=e=>{if(e.pointerId!==sid)return;sid=null;kn.style.transform='';IN.touchRoll=IN.touchPitch=0;};
+  st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+  const th=$('#thr');let tid=null;
+  const tm=e=>{const r=th.getBoundingClientRect();if(fl)fl.thr=clamp(1-(e.clientY-r.top)/r.height,0,1);};
+  th.addEventListener('pointerdown',e=>{tid=e.pointerId;th.setPointerCapture(tid);tm(e);});
+  th.addEventListener('pointermove',e=>{if(e.pointerId===tid)tm(e);});
+  th.addEventListener('pointerup',()=>tid=null);th.addEventListener('pointercancel',()=>tid=null);
+  const hold=(id,v)=>{const b=$(id);const on=e=>{b.setPointerCapture(e.pointerId);IN.touchYaw=v;};const off=()=>IN.touchYaw=0;b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);};
+  hold('#yl',-1);hold('#yr',1);
+  $('#tsas').addEventListener('click',()=>{if(fl)fl.sas=!fl.sas;});
+  $('#tcam').addEventListener('click',()=>{FLY.far=!FLY.far;});
+  const br=$('#tbrk');br.addEventListener('pointerdown',e=>{br.setPointerCapture(e.pointerId);IN.keys.Space=true;});
+  const bo=()=>{IN.keys.Space=false;};br.addEventListener('pointerup',bo);br.addEventListener('pointercancel',bo);
+})();
+
+/* старт */
+S=loadS()||newSave();ensureCraft();saveS();
+go('hangar');
+})();
+</script>
+
+</body></html>
