@@ -63,11 +63,11 @@ js/
     settings.js       настройки игрока
     menu.js           главное меню с живым фоном
   render/           3D на Three.js
-    world.js          планета, небо, трасса, кольца
+    world.js, season.js          планета, небо, трасса, кольца
     craft-model.js    модель машины из блоков
     preview.js        предпросмотр в ангаре и конструкторе
   game/             полёт
-    flight.js         игровой цикл, камера, HUD, миссии
+    flight.js, achievements.js         игровой цикл, камера, HUD, миссии
     input.js          клавиатура и мышь
     touch.js          сенсорное управление
   audio/audio.js    звук и музыка

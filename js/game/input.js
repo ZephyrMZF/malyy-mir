@@ -25,7 +25,7 @@ function mouseAimDemand(){
   const rollErr=Math.atan2(t.x,Math.max(0.05,Math.hypot(t.y,t.z)));
   return{p:clamp(pitchErr*2.2,-1,1),r:clamp(rollErr*2.2,-1,1)};
 }
-function setMouse(on){FLY.mouse=!!on;S.mouse=!!on;saveS();$('#mbtn').classList.toggle('on',FLY.mouse);if(!FLY.mouse)MOUSE.active=false;}
+function setMouse(on,keep=true){FLY.mouse=!!on;if(keep){ST().mouse=!!on;saveS();}$('#mbtn').classList.toggle('on',FLY.mouse);if(!FLY.mouse)MOUSE.active=false;}
 $('#mbtn').addEventListener('click',()=>{setMouse(!FLY.mouse);toast('Мышь: '+(FLY.mouse?'вкл':'выкл'));});
 const GAMEKEYS=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyR','KeyF','KeyC','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight']);
 addEventListener('keydown',e=>{

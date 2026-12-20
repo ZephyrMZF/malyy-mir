@@ -2,9 +2,9 @@
 /* editor.js — Конструктор: сетка, детали, статистика, предупреждения */
 
 /* ---------- конструктор ---------- */
-const ED={cells:new Map(),tool:'wing',sym:true,name:'Новая машина',editId:null};
+const ED={cells:new Map(),tool:'wing',sym:true,name:'Новая машина',editId:null,draftId:null,dirty:false};
 function openEditor(id){
-  ED.editId=id;ED.cells=new Map();
+  ED.editId=id;ED.cells=new Map();ED.draftId=null;ED.dirty=false;
   if(id){const c=S.crafts.find(x=>x.id===id);ED.name=c.name;for(const k of c.cells)ED.cells.set(k.x+','+k.z,{...k});}
   else{ED.name='Новая машина';}
   go('editor');
@@ -12,6 +12,7 @@ function openEditor(id){
 function vEditor(){
   const pal=ORDER.map(k=>`<button class="part ${ED.tool===k?'on':''}" data-p="${k}"><i style="background:#${PARTS[k].c.toString(16).padStart(6,'0')}"></i><span>${PARTS[k].n}</span><em>${PARTS[k].price}</em></button>`).join('');
   const own=S.crafts.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  const drs=[...S.drafts].sort((a,b)=>b.upd-a.upd).map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');
   return `<div class="ed">
    <aside><div class="palette">${pal}<button class="part ${ED.tool==='erase'?'on':''}" data-p="erase"><i style="background:#0b1522"></i><span>Ластик</span><em>ПКМ</em></button></div>
     <div class="pinfo" id="pinfo"></div>
@@ -20,8 +21,10 @@ function vEditor(){
    <aside><input id="nm" maxlength="24" value="${esc(ED.name)}" aria-label="Название машины">
     <div class="prev"><canvas id="prev"></canvas></div>
     <div class="stat" id="stats"></div><ul class="msgs" id="msgs"></ul>
-    <div class="edbtns"><button class="btn pri" id="save">Собрать</button><button class="btn" id="clr">Очистить</button>
-     <select class="btn" id="tpl" aria-label="Взять за основу"><option value="">Взять за основу…</option>${own}</select></div>
+    <div class="edbtns"><button class="btn pri" id="save">Собрать</button><button class="btn" id="clr">Очистить</button><button class="btn" id="dsave">В черновик</button><button class="btn warn" id="ddel" hidden>Удалить черновик</button>
+     <select class="btn" id="tpl" aria-label="Взять за основу"><option value="">Взять за основу…</option>${own}</select>
+     ${drs?`<select class="btn" id="drs" aria-label="Открыть черновик"><option value="">Открыть черновик…</option>${drs}</select>`:''}</div>
+    <p class="note" id="dnote" style="margin:8px 0 0"></p>
     <p class="note" style="margin-bottom:0">Вид сверху. Нос машины наверху. ЛКМ ставит деталь, ПКМ стирает. Все детали должны касаться кабины гранью.</p></aside></div>`;
 }
 function edCellsArr(){return [...ED.cells.values()];}
@@ -66,16 +69,18 @@ function edRefresh(){
   const ms=$('#msgs');ms.innerHTML=an.errors.map(e=>`<li class="e">${e}</li>`).join('')+an.warnings.map(e=>`<li>${e}</li>`).join('');
   const sv=$('#save');
   const old=ED.editId?(S.crafts.find(x=>x.id===ED.editId)||null):null;
-  const diff=old?an.cost-old.paid:an.cost;
-  sv.textContent=old?(diff>0?`Сохранить · доплата ${fmt(diff)}`:`Сохранить · вернётся ${fmt(-diff*0.5)}`):`Собрать · ${fmt(an.cost)} кр`;
+  const diff=old?an.cost-analyze(old.cells).cost:an.cost;   // сравниваем с ценой деталей, а не с ценой покупки
+  sv.textContent=old?(diff>0?`Сохранить · доплата ${fmt(diff)}`:diff<0?`Сохранить · вернётся ${fmt(-diff*0.5)}`:'Сохранить'):`Собрать · ${fmt(an.cost)} кр`;
   sv.disabled=!an.valid||(diff>0&&S.money<diff);
+  $('#ddel').hidden=!ED.draftId;
+  $('#dnote').textContent=ED.draftId?'Это черновик. Правки сохраняются сами, когда выходишь из конструктора.':(ED.dirty&&cells.length?'Не забудь собрать машину или сохранить черновик. При выходе из конструктора черновик сохранится сам.':'');
   pvUpdate(cells,an);
 }
 function edInit(){
   if(ED.editId&&!S.crafts.find(x=>x.id===ED.editId))ED.editId=null;
   const cv=$('#grid');let down=false,erase=false;
   const cellAt=e=>{const r=cv.getBoundingClientRect();return[clamp(Math.floor((e.clientX-r.left)/r.width*GW),0,GW-1),clamp(Math.floor((e.clientY-r.top)/r.height*GH),0,GH-1)];};
-  const apply=e=>{const [x,z]=cellAt(e);edPlace(x,z,(erase||ED.tool==='erase')?null:ED.tool);edRefresh();};
+  const apply=e=>{const [x,z]=cellAt(e);edPlace(x,z,(erase||ED.tool==='erase')?null:ED.tool);ED.dirty=true;edRefresh();};
   cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);down=true;erase=e.button===2;apply(e);});
   cv.addEventListener('pointermove',e=>{if(down)apply(e);});
   cv.addEventListener('pointerup',()=>down=false);cv.addEventListener('pointercancel',()=>down=false);
@@ -84,16 +89,20 @@ function edInit(){
   const pinfo=()=>{$('#pinfo').textContent=ED.tool==='erase'?'Стирает деталь под курсором. Правая кнопка мыши делает то же с любой деталью.':PARTS[ED.tool].n+'. '+PARTS[ED.tool].info+' Масса '+PARTS[ED.tool].mass+' кг.';};
   pinfo();
   $('#sym').addEventListener('change',e=>ED.sym=e.target.checked);
-  $('#nm').addEventListener('input',e=>ED.name=e.target.value);
-  $('#clr').addEventListener('click',()=>{ED.cells=new Map();edRefresh();});
-  $('#tpl').addEventListener('change',e=>{const c=S.crafts.find(x=>x.id===e.target.value);if(!c)return;ED.cells=new Map();for(const k of c.cells)ED.cells.set(k.x+','+k.z,{...k});ED.editId=null;ED.name=c.name+' 2';$('#nm').value=ED.name;e.target.value='';edRefresh();toast('Чертёж скопирован как новый');});
+  $('#nm').addEventListener('input',e=>{ED.name=e.target.value;ED.dirty=true;});
+  $('#clr').addEventListener('click',()=>{ED.cells=new Map();ED.dirty=true;edRefresh();});
+  $('#dsave').addEventListener('click',()=>{if(draftSave(false))render();});
+  $('#ddel').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Точно удалить?';setTimeout(()=>{if(b.isConnected){b.textContent='Удалить черновик';delete b.dataset.arm;}},2800);return;}draftDelete(ED.draftId);toast('Черновик удалён');render();});
+  const drsel=$('#drs');if(drsel)drsel.addEventListener('change',e=>{const id=e.target.value;if(!id)return;edAutoDraft();draftOpen(id);});
+  $('#tpl').addEventListener('change',e=>{const c=S.crafts.find(x=>x.id===e.target.value);if(!c)return;ED.cells=new Map();for(const k of c.cells)ED.cells.set(k.x+','+k.z,{...k});ED.editId=null;ED.draftId=null;ED.dirty=true;ED.name=c.name+' 2';$('#nm').value=ED.name;e.target.value='';edRefresh();toast('Чертёж скопирован как новый');});
   $('#save').addEventListener('click',()=>{
     const cells=edCellsArr(),an=analyze(cells);if(!an.valid)return;
     const name=(ED.name||'Без имени').trim()||'Без имени';
     if(ED.editId&&!S.crafts.find(x=>x.id===ED.editId))ED.editId=null;
-    if(ED.editId){const c=S.crafts.find(x=>x.id===ED.editId),d=an.cost-c.paid;if(d>0){if(S.money<d)return;S.money-=d;}else S.money+=Math.floor(-d*0.5);c.cells=cells;c.name=name;c.paid=an.cost;S.active=c.id;}
-    else{if(S.money<an.cost){toast('Не хватает кредитов');return;}S.money-=an.cost;const c=mkCraft(name,cells);S.crafts.push(c);S.active=c.id;}
-    saveS();toast('Машина «'+name+'» готова и стоит в ангаре');go('hangar');
+    if(ED.editId){const c=S.crafts.find(x=>x.id===ED.editId),d=an.cost-analyze(c.cells).cost;if(d>0){if(S.money<d)return;S.money-=d;}else if(d<0)S.money+=Math.floor(-d*0.5);c.cells=cells;c.name=name;c.paid=Math.max(0,c.paid+d);S.active=c.id;}
+    else{if(S.money<an.cost){toast('Не хватает кредитов');return;}S.money-=an.cost;const c=mkCraft(name,cells);S.crafts.push(c);S.active=c.id;ach('builder');}
+    if(ED.draftId){S.drafts=S.drafts.filter(d=>d.id!==ED.draftId);ED.draftId=null;}
+    ED.dirty=false;saveS();toast('Машина «'+name+'» готова и стоит в ангаре');go('hangar');
   });
   edRefresh();
 }

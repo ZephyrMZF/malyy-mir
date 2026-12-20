@@ -13,6 +13,7 @@ function animCraft(g,dt,thr){
   a.flames.forEach(f=>{f.visible=thr>0.05;f.scale.set(1,1+thr*0.6+Math.random()*0.2,1);});
 }
 function showMenu(){
+  if(tab==='editor')edAutoDraft();
   if(FLY.running){FLY.running=false;}
   SCREEN='menu';MEN.on=true;$('#app').style.display='none';$('#hud').hidden=true;$('#ov').style.display='none';
   $('#menu').hidden=false;mpanel(null);menuInfo();
@@ -27,6 +28,7 @@ function hideMenu(){
 function menuLoop(ts,id,prev){
   if(!MEN.on||id!==MEN.id)return;requestAnimationFrame(t=>menuLoop(t,id,ts));
   const dt=Math.min(0.05,(ts-prev)/1000||0.016);MEN.t+=dt;
+  const ny=$('#ny');if(ny&&(MEN.t*2|0)!==MEN.nyT){MEN.nyT=MEN.t*2|0;ny.textContent=nyText();}   // отсчёт обновляется дважды в секунду
   if(!MEN.g)return;
   const T=MEN.t,phi=T*30/R_PLANET+0.02,h=60+Math.sin(T*0.2)*10;
   const dir=BASE.clone().multiplyScalar(Math.cos(phi)).addScaledVector(FWD,Math.sin(phi)).normalize();
@@ -42,9 +44,9 @@ function menuLoop(ts,id,prev){
   const off=right.clone().multiplyScalar(Math.sin(a)*D).addScaledVector(fwd,-Math.cos(a)*D).addScaledVector(dir,D*0.22+2);
   cam.position.copy(pos).add(off);cam.up.copy(dir);cam.lookAt(pos.clone().addScaledVector(dir,0.6));
   const f=clamp(h/520,0,1);W.sc.background.copy(skyLo).lerp(skyHi,0.12+f);W.sc.fog.color.copy(W.sc.background);
-  gl.render(W.sc,cam);
+  snowTick(dt,cam);gl.render(W.sc,cam);
 }
-function menuInfo(){const c=activeCraft();$('#minfo').innerHTML=`<span class="mono">${fmt(S.money)} кр</span> · <span>${c?esc(c.name):'нет машины'}</span>`;}
+function menuInfo(){const c=activeCraft();$('#minfo').innerHTML=`<span class="mono">${fmt(S.money)} кр</span> · <span>${c?esc(c.name):'нет машины'}</span>${WINTER?'<div id="ny" class="mono" style="margin-top:6px;color:var(--amber)">'+nyText()+'</div>':''}`;}
 function mpanel(kind){
   const p=$('#mpanel');if(!kind){p.hidden=true;p.innerHTML='';$('#mbtns').hidden=false;return;}
   $('#mbtns').hidden=true;p.hidden=false;const s=ST();
@@ -56,16 +58,18 @@ function mpanel(kind){
     <label class="srow chk"><input type="checkbox" id="smouse" ${s.mouse?'checked':''}><span>Самолёт идёт за мышью</span></label>
     <label class="srow chk"><input type="checkbox" id="ssas" ${s.sas?'checked':''}><span>Автостабилизация при старте полёта</span></label>
     <label class="srow chk"><input type="checkbox" id="sinv" ${s.inv?'checked':''}><span>Инвертировать тангаж (W вверх)</span></label>
+    <label class="srow"><span>Зима</span><select class="btn" id="swin"><option value="auto" ${s.winter==='auto'?'selected':''}>По дате (с декабря по 20 января)</option><option value="on" ${s.winter==='on'?'selected':''}>Всегда</option><option value="off" ${s.winter==='off'?'selected':''}>Выключена</option></select></label>
     <div class="btns"><button class="btn pri" data-m="back">Назад</button><button class="btn warn" id="sreset">Сбросить прогресс</button></div>`;
     $('#smus').oninput=e=>{s.mus=+e.target.value;applyVol();saveS();};
     $('#ssfx').oninput=e=>{s.sfx=+e.target.value;applyVol();saveS();};
     $('#ssfx').onchange=()=>AUD.ring();
     $('#smute').onchange=e=>{s.mute=e.target.checked;applyVol();saveS();};
-    $('#smouse').onchange=e=>{s.mouse=e.target.checked;S.mouse=e.target.checked;saveS();};
+    $('#smouse').onchange=e=>{s.mouse=e.target.checked;saveS();};
     $('#ssas').onchange=e=>{s.sas=e.target.checked;saveS();};
     $('#sinv').onchange=e=>{s.inv=e.target.checked;IN.inv=s.inv;saveS();};
+    $('#swin').onchange=e=>{s.winter=e.target.value;saveS();if(applyWinter())reloadWorld();menuInfo();};
     let arm=false;$('#sreset').onclick=e=>{if(!arm){arm=true;e.target.textContent='Точно? Нажми ещё раз';setTimeout(()=>{arm=false;if(e.target.isConnected)e.target.textContent='Сбросить прогресс';},3000);return;}
-      const st=S.settings;S=newSave();S.settings=st;saveS();menuInfo();e.target.textContent='Сброшено';};
+      const st=S.settings,dr=S.drafts,ac=S.ach;S=newSave();S.settings=st;S.drafts=dr;S.ach=ac;saveS();menuInfo();e.target.textContent='Сброшено';};
   }else{
     p.innerHTML=`<h2>Управление</h2><div class="help">
     <span>Мышь</span><span>машина разворачивается к курсору (как в War Thunder)</span>
@@ -85,6 +89,6 @@ $('#menu').addEventListener('click',e=>{
   if(m==='back')mpanel(null);
   else if(m==='settings'||m==='help')mpanel(m);
   else if(m==='free'){const c=activeCraft();if(!c||!analyze(c.cells).valid){toast('Нужна исправная машина');return;}hideMenu();startFlight(null);}
-  else{hideMenu();go(m);}
+  else{hideMenu();if(m==='editor')openEditor(null);else go(m);}
 });
 $('#menubtn').addEventListener('click',()=>{if(FLY.running)return;showMenu();});

@@ -10,7 +10,7 @@ function ensureGL(){
   if(gl)return true;
   try{gl=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true});}catch(e){toast('Для полёта нужен WebGL, а он недоступен в этом браузере');return false;}
   gl.setPixelRatio(Math.min(devicePixelRatio||1,2));cam=new THREE.PerspectiveCamera(65,1,0.3,6000);
-  if(!W.ready)buildWorld();
+  if(!W.ready){applyWinter();buildWorld();}
   addEventListener('resize',resizeGL);resizeGL();return true;
 }
 function resizeGL(){if(!gl)return;const w=innerWidth,h=innerHeight;gl.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
@@ -54,7 +54,7 @@ function startFlight(mid){
    :'Мышь ведёт самолёт к курсору (W/A/S/D/Q/E отключают её, шевельни мышь чтобы вернуть) · <kbd>Shift</kbd> газ · <kbd>C</kbd> меньше · <kbd>Пробел</kbd> тормоз · <kbd>M</kbd> мышь вкл/выкл · <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> ручной режим · <kbd>V</kbd> камера';
   if(touch)$('#hint').innerHTML='Слева стик: наклон и крен. Справа рычаг газа, ⟲ ⟳ руль, SAS автостабилизация.';
   $('#hint').style.display='block';
-  FLY.camUp.set(0,1,0);MOUSE.active=false;setMouse(S.mouse!==false&&!touch);
+  FLY.camUp.set(0,1,0);MOUSE.active=false;setMouse(ST().mouse!==false&&!touch,false);
   updateCraftMesh(0);updateCam(0,true);
   MEN.on=false;MEN.id++;$('#menu').hidden=true;SCREEN='fly';AUD.startFlight(an.kind==='heli'?'heli':(an.jetPower>an.propPower?'jet':'prop'));applyMusic();
   FLY.running=true;last=performance.now();acc=0;const my=++loopId;requestAnimationFrame(t=>loop(t,my));
@@ -71,7 +71,7 @@ function showOv(html){$('#ovbox').innerHTML=html;$('#ov').style.display='flex';}
 function finish(ok,reason){
   if(FLY.ended)return;FLY.ended=true;S.stats=S.stats||{};if(ok)AUD.win();
   let txt='',pay=0;
-  if(ok){const first=!S.done[mis.id];pay=first?mis.reward:Math.round(mis.reward*0.4);S.money+=pay;S.done[mis.id]=true;txt=`<h2 style="color:var(--green)">Миссия выполнена</h2><p class="mut">${esc(mis.name)}</p><div class="big" style="color:var(--amber)">+${fmt(pay)} кр</div>`;}
+  if(ok){const first=!S.done[mis.id];pay=first?mis.reward:Math.round(mis.reward*0.4);S.money+=pay;S.done[mis.id]=true;achAfterMission();if(mis.id==='ny')ach('santa');txt=`<h2 style="color:var(--green)">Миссия выполнена</h2><p class="mut">${esc(mis.name)}</p><div class="big" style="color:var(--amber)">+${fmt(pay)} кр</div>`;}
   else{const c=fl.craft;let fee=0;if(fl.crashed){fee=Math.max(100,Math.round(c.paid*0.08));fee=Math.min(fee,S.money);S.money-=fee;}
     txt=`<h2 style="color:var(--red)">${fl.crashed?'Авария':'Миссия провалена'}</h2><p>${esc(reason)}</p>${fee?`<div class="big" style="color:var(--red)">−${fmt(fee)} кр</div><p class="note">Стоимость ремонта</p>`:''}`;}
   saveS();
@@ -133,7 +133,7 @@ function updateCam(dt,snap){
 }
 const skyLo=new THREE.Color(0x8cc4ef),skyHi=new THREE.Color(0x050914);
 function draw(dt){
-  updateCraftMesh(dt);updateCam(dt,false);
+  updateCraftMesh(dt);updateCam(dt,false);snowTick(dt,cam);achFlightTick(dt);
   AUD.flightTick(fl);AUD.intensity(clamp(fl.spd/60,0,1));
   if(boom){boom.userData.t+=dt;const t=boom.userData.t;boom.scale.setScalar(2+t*14);boom.material.opacity=Math.max(0,0.9-t*0.8);}
   const f=clamp(fl.hgt/520,0,1);W.sc.background.copy(skyLo).lerp(skyHi,Math.pow(f,0.8));W.sc.fog.color.copy(W.sc.background);W.sc.fog.far=2200+f*2000;

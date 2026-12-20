@@ -16,6 +16,11 @@ function terrain(d){
 function terrainColor(d){
   const t=terrain(d),c=new THREE.Color();
   if(d.y<-0.88)return c.setHex(0xe9f1f7).offsetHSL(0,0,t.e*0.03);
+  if(WINTER){   // зима: лёд вместо воды, снег вместо травы
+    if(t.n<-0.33)c.setHex(0xa9cde3);else if(t.n<-0.24)c.setHex(0xe4edf3);
+    else if(t.n<0.3)c.setHex(0xeef3f8);else if(t.n<0.5)c.setHex(0xd2dee8);else c.setHex(0x8f959e);
+    c.offsetHSL(0,0,t.e*0.04);return c;
+  }
   if(t.n<-0.33)c.setHex(0x86c3df);
   else if(t.n<-0.24)c.setHex(0xd9c68e);
   else if(t.n<0.3)c.setHex(0x73b05c);
@@ -70,7 +75,7 @@ function buildWorld(){
     const t=terrain(d);if(d.y<-0.88)continue;
     if(t.n>-0.18&&t.n<0.5)trees.push(d);else if(t.n>=0.5&&rocks.length<160)rocks.push(d);
   }
-  const tm=new THREE.InstancedMesh(new THREE.ConeGeometry(1.7,6,6),new THREE.MeshLambertMaterial({color:0x2f7a3f}),trees.length),dm=new THREE.Object3D();
+  const tm=new THREE.InstancedMesh(new THREE.ConeGeometry(1.7,6,6),new THREE.MeshLambertMaterial({color:WINTER?0x24593f:0x2f7a3f}),trees.length),dm=new THREE.Object3D();
   trees.forEach((d,i)=>{const k=0.7+rnd()*0.9;dm.position.copy(d).multiplyScalar(R_PLANET+3*k);dm.quaternion.setFromUnitVectors(new V3(0,1,0),d);dm.scale.set(k,k,k);dm.updateMatrix();tm.setMatrixAt(i,dm.matrix);});
   sc.add(tm);
   const rm=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.4,0),new THREE.MeshLambertMaterial({color:0x8a8e96}),rocks.length);
@@ -80,5 +85,5 @@ function buildWorld(){
   const cm=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.92}),46);
   for(let i=0;i<46;i++){const d=new V3(rnd()*2-1,rnd()*2-1,rnd()*2-1).normalize();dm.position.copy(d).multiplyScalar(R_PLANET+110+rnd()*110);dm.quaternion.setFromUnitVectors(new V3(0,1,0),d).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),rnd()*6));dm.scale.set(22+rnd()*26,6+rnd()*5,14+rnd()*20);dm.updateMatrix();cm.setMatrixAt(i,dm.matrix);}
   sc.add(cm);
-  W.dyn=new THREE.Group();sc.add(W.dyn);W.ready=true;
+  W.dyn=new THREE.Group();sc.add(W.dyn);W.snow=WINTER?makeSnow(sc):null;W.ready=true;
 }

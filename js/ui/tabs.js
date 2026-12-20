@@ -3,14 +3,15 @@
 
 /* ---------- вкладки ---------- */
 let tab='hangar';
-function go(t){tab=t;$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t!=='editor')pvStop();render();}
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.tab);});
+function go(t){if(tab==='editor'&&t!=='editor')edAutoDraft();tab=t;$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t!=='editor')pvStop();render();}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab==='editor'&&tab!=='editor')openEditor(null);else go(b.dataset.tab);});
 function render(){
-  money();pvStop();
+  money();achCheckState();pvStop();
   const v=$('#view');
   if(tab==='hangar')v.innerHTML=vHangar();
   else if(tab==='shop')v.innerHTML=vShop();
   else if(tab==='missions')v.innerHTML=vMissions();
+  else if(tab==='ach')v.innerHTML=vAch();
   else {v.innerHTML=vEditor();edInit();}
 }
 $('#view').addEventListener('click',e=>{
@@ -23,5 +24,7 @@ $('#view').addEventListener('click',e=>{
   else if(a==='buy'){const bp=BP.find(x=>x.id===id),pr=bpPrice(bp);if(S.money<pr){toast('Не хватает '+fmt(pr-S.money)+' кр');return;}S.money-=pr;const c=mkCraft(bp.name,cellsFrom(bp.rows));c.paid=pr;S.crafts.push(c);S.active=c.id;saveS();toast('«'+bp.name+'» в ангаре');render();}
   else if(a==='fly'){startFlight(id==='free'?null:id);}
   else if(a==='newcraft'){openEditor(null);}
-  else if(a==='reset'){if(!armed())return;const st=S.settings;S=newSave();S.settings=st;saveS();render();}
+  else if(a==='dopen'){draftOpen(id);}
+  else if(a==='ddel'){if(!armed())return;draftDelete(id);render();}
+  else if(a==='reset'){if(!armed())return;const st=S.settings,dr=S.drafts,ac=S.ach;S=newSave();S.settings=st;S.drafts=dr;S.ach=ac;saveS();render();}
 });

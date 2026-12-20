@@ -11,6 +11,7 @@ function vHangar(){
       <button class="btn sm warn" data-act="sell" data-id="${c.id}">Продать за ${fmt(c.paid*0.6)}</button></div></div>`;}).join('');
   return `<div class="head"><h2>Ангар</h2><p class="mut">Здесь стоят твои машины. Выбранная вылетит на миссию. Продажа возвращает 60% вложенного.</p></div>
   <div class="cards">${list}<div class="card" style="justify-content:center;align-items:center;min-height:180px"><button class="btn pri" data-act="newcraft">+ Собрать новую</button><button class="btn" data-act="fly" data-id="free" ${activeCraft()?'':'disabled'}>Свободный полёт</button></div></div>
+  ${vDrafts()}
   <p class="note" style="margin-top:22px"><button class="btn sm warn" data-act="reset">Начать игру заново</button> &nbsp;Прогресс хранится в этом браузере.</p>`;
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
