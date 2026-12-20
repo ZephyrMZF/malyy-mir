@@ -59,7 +59,7 @@ js/
     save.js           сохранение, машины игрока, уведомления
   ui/               экраны и интерфейс
     tabs.js           вкладки
-    hangar.js, shop.js, missions.js, editor.js, thumb.js
+    hangar.js, shop.js, missions.js, editor.js, drafts.js, thumb.js
     settings.js       настройки игрока
     menu.js           главное меню с живым фоном
   render/           3D на Three.js
