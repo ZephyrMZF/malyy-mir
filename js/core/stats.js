@@ -8,7 +8,7 @@
 
 const STATS_URL='https://lpasvkzvqdsklucdndqi.supabase.co';
 const STATS_KEY='sb_publishable_n8wxMV6tBazMqjoelflJGw_8qoRp3QM';   // публичный ключ: только запись событий
-const STATS_VER='2.2.1';
+const STATS_VER='2.2.2';
 
 const STAT={on:false,pid:'',sid:'',q:[],sent:0,errs:0,lastInput:Date.now(),lastHb:Date.now(),started:false};
 

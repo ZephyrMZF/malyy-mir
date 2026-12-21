@@ -47,12 +47,19 @@ function achFlightTick(dt){
 }
 
 function vAch(){
-  const got=ACH.filter(a=>S.ach&&S.ach[a.id]).length;
+  const got=ACH.filter(a=>S.ach&&S.ach[a.id]).length,pct=Math.round(got/ACH.length*100);
   const list=ACH.map(a=>{
     const ok=!!(S.ach&&S.ach[a.id]),hide=a.hidden&&!ok;
-    return `<div class="card ach ${ok?'got':''}"><h3>${hide?'???':esc(a.name)}</h3>
-      <span class="tag">${ok?'получено':hide?'скрытое':'не получено'}${a.winter&&!hide?' · зима':''}</span>
-      <p style="margin:0">${hide?'Скрытое достижение. Подсказка: иногда нужно просто полетать по-особому.':esc(a.desc)}</p>
-      <div class="note">Награда ${fmt(a.rw)} кр${ok?' · выдана':''}</div></div>`;}).join('');
-  return `<div class="head"><h2>Награды</h2><p class="mut">Открыто ${got} из ${ACH.length}. За каждое достижение начисляются кредиты.</p></div><div class="cards">${list}</div>`;
+    const st=ok?'получено':hide?'скрытое':'не получено';
+    return `<div class="card ach ${ok?'got':''} ${hide?'hid':''}">
+      <div class="abadge" aria-hidden="true">${ok?'★':hide?'?':'☆'}</div>
+      <div class="abody">
+        <h3>${hide?'???':esc(a.name)}</h3>
+        <div class="arow"><span class="astate">${st}</span>${a.winter&&!hide?'<span class="tag">зима</span>':''}</div>
+        <p>${hide?'Скрытое достижение. Подсказка: иногда нужно просто полетать по-особому.':esc(a.desc)}</p>
+        <div class="areward"><span>Награда</span><b>${ok?'получено':'+'+fmt(a.rw)+' кр'}</b>${ok?`<i>${fmt(a.rw)} кр</i>`:''}</div>
+      </div></div>`;}).join('');
+  return `<div class="head"><h2>Награды</h2>
+    <div class="aprog"><div class="note">Открыто <b>${got}</b> из ${ACH.length}. За каждое достижение начисляются кредиты.</div><div class="abar"><i style="width:${pct}%"></i></div></div></div>
+    <div class="cards achs">${list}</div>`;
 }

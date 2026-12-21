@@ -141,3 +141,24 @@ select.btn{padding-right:6px}
 .help span:nth-child(odd){font-family:'IBM Plex Mono',monospace;color:var(--amber)}
 @media(max-width:700px){#menu{background:linear-gradient(180deg,rgba(8,16,26,.8),rgba(8,16,26,.3))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---------- достижения ---------- */
+.aprog{max-width:420px;margin-top:6px}.aprog .note b{color:var(--amber)}
+.abar{height:6px;background:var(--panel2);border-radius:3px;margin-top:6px;overflow:hidden}.abar i{display:block;height:100%;background:linear-gradient(90deg,var(--amberd),var(--amber));border-radius:3px}
+.cards.achs{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.card.ach{flex-direction:row;gap:14px;padding:16px;align-items:flex-start;background:linear-gradient(160deg,var(--panel),#101f31);transition:border-color .2s}
+.card.ach .abadge{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;line-height:1;color:var(--mut);border:1.5px solid var(--line);background:var(--bg)}
+.card.ach .abody{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
+.card.ach h3{font-size:19px;letter-spacing:.04em;margin:0;text-transform:uppercase}
+.card.ach p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.45}
+.card.ach .arow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card.ach .astate{display:inline-block;padding:4px 10px;border:1px solid var(--line);border-radius:3px;font:500 12px 'Oswald',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.card.ach .areward{display:flex;gap:8px;align-items:baseline;margin-top:2px;padding-top:9px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.card.ach .areward b{font:500 14px 'IBM Plex Mono',monospace;color:var(--fg)}
+.card.ach .areward i{font:normal 12px 'IBM Plex Mono',monospace;color:var(--mut);margin-left:auto;text-decoration:line-through;opacity:.7}
+.card.ach.got{border-color:var(--amberd);background:linear-gradient(160deg,#1b2d3f,#14263a);box-shadow:0 0 0 1px rgba(255,178,62,.12) inset}
+.card.ach.got .abadge{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.card.ach.got .astate{background:var(--amber);border-color:var(--amber);color:var(--ink);font-weight:600}
+.card.ach.got p{color:var(--fg)}
+.card.ach.got .areward b{color:var(--green)}
+.card.ach.hid{opacity:.82}.card.ach.hid .astate{border-style:dashed}.card.ach.hid .abadge{border-style:dashed}
