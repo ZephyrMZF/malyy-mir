@@ -10,6 +10,7 @@ const ACH=[
  {id:'rich',name:'Копилка',desc:'Накопи 10 000 кредитов.',rw:500},
  {id:'all',name:'Налётано',desc:'Выполни все девять обычных миссий.',rw:1000},
  {id:'santa',name:'Дед Мороз',desc:'Развези все новогодние подарки.',rw:800,winter:true},
+ {id:'seek',name:'Искатель',desc:'Найди и выполни все скрытые миссии.',rw:1500},
  {id:'low',name:'Бреющий полёт',desc:'Лети на скорости выше 35 м/с ниже 4 метров над землёй четыре секунды подряд.',rw:600,hidden:true},
  {id:'nyeve',name:'Новый год в небе',desc:'Встреть первый час нового года за штурвалом.',rw:1500,hidden:true,winter:true}
 ];
@@ -20,16 +21,19 @@ function ach(id){
   const a=achById(id);if(!a||!S||(S.ach&&S.ach[id]))return;
   S.ach=S.ach||{};S.ach[id]=Date.now();S.money+=a.rw;saveS();
   money();toast('Достижение: «'+a.name+'»  +'+fmt(a.rw)+' кр');AUD.win();
+  if(id==='low')unlockHidden('h3');
 }
 
 /* Проверки по состоянию. Вызываются из мест, где оно меняется. */
 function achCheckState(){
   if(S.crafts.length>=4)ach('fleet');
   if(S.money>=10000)ach('rich');
+  if(S.ach&&S.ach.low)unlockHidden('h3');   // «Бреющий полёт» открывает скрытую миссию
 }
 function achAfterMission(){
   ach('first');
-  if(MISSIONS.filter(m=>!m.event).every(m=>S.done[m.id]))ach('all');
+  if(MISSIONS.filter(m=>!m.event&&!m.hidden).every(m=>S.done[m.id]))ach('all');
+  if(MISSIONS.filter(m=>m.hidden).every(m=>S.done[m.id]))ach('seek');
 }
 
 /* Проверки в полёте, раз в кадр */

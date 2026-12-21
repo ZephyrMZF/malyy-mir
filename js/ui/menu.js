@@ -58,6 +58,8 @@ function mpanel(kind){
     <label class="srow chk"><input type="checkbox" id="smouse" ${s.mouse?'checked':''}><span>Самолёт идёт за мышью</span></label>
     <label class="srow chk"><input type="checkbox" id="ssas" ${s.sas?'checked':''}><span>Автостабилизация при старте полёта</span></label>
     <label class="srow chk"><input type="checkbox" id="sinv" ${s.inv?'checked':''}><span>Инвертировать тангаж (W вверх)</span></label>
+    <label class="srow chk"><input type="checkbox" id="scut" ${s.cuts!==false?'checked':''}><span>Показывать заставки перед миссиями</span></label>
+    <label class="srow chk"><input type="checkbox" id="sstat" ${s.stats!==false?'checked':''}><span>Анонимная статистика (устройство, время игры, прогресс; без имён и IP)</span></label>
     <label class="srow"><span>Зима</span><select class="btn" id="swin"><option value="auto" ${s.winter==='auto'?'selected':''}>По дате (с декабря по 20 января)</option><option value="on" ${s.winter==='on'?'selected':''}>Всегда</option><option value="off" ${s.winter==='off'?'selected':''}>Выключена</option></select></label>
     <div class="btns"><button class="btn pri" data-m="back">Назад</button><button class="btn warn" id="sreset">Сбросить прогресс</button></div>`;
     $('#smus').oninput=e=>{s.mus=+e.target.value;applyVol();saveS();};
@@ -67,6 +69,8 @@ function mpanel(kind){
     $('#smouse').onchange=e=>{s.mouse=e.target.checked;saveS();};
     $('#ssas').onchange=e=>{s.sas=e.target.checked;saveS();};
     $('#sinv').onchange=e=>{s.inv=e.target.checked;IN.inv=s.inv;saveS();};
+    $('#scut').onchange=e=>{s.cuts=e.target.checked;saveS();};
+    $('#sstat').onchange=e=>{s.stats=e.target.checked;STAT.on=e.target.checked;if(!e.target.checked)STAT.q.length=0;saveS();};
     $('#swin').onchange=e=>{s.winter=e.target.value;saveS();if(applyWinter())reloadWorld();menuInfo();};
     let arm=false;$('#sreset').onclick=e=>{if(!arm){arm=true;e.target.textContent='Точно? Нажми ещё раз';setTimeout(()=>{arm=false;if(e.target.isConnected)e.target.textContent='Сбросить прогресс';},3000);return;}
       const st=S.settings,dr=S.drafts,ac=S.ach;S=newSave();S.settings=st;S.drafts=dr;S.ach=ac;saveS();menuInfo();e.target.textContent='Сброшено';};

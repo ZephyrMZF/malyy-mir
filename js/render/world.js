@@ -64,7 +64,12 @@ function buildWorld(){
   sc.add(dash);
   // ангар и вышка
   const mkB=(w,h,d,col,hd,dist)=>{const dir=dirAt(hd,dist),m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));m.position.copy(dir).multiplyScalar(R_PLANET+h/2);m.quaternion.setFromUnitVectors(new V3(0,1,0),dir);sc.add(m);return m;};
-  mkB(26,9,18,0xb8c2cf,90,60);mkB(5,16,5,0xe5e9ee,90,95);mkB(7,3,7,0xffb23e,90,95).translateY(8);
+  {const dir=dirAt(90,60),h=makeHangar(),t=BASE.clone().addScaledVector(dir,-BASE.dot(dir)).normalize(),z=new V3().crossVectors(t,dir);
+    h.position.copy(dir).multiplyScalar(R_PLANET);h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(t,dir,z));sc.add(h);}mkB(5,16,5,0xe5e9ee,90,95);mkB(7,3,7,0xffb23e,90,95).translateY(8);
+  // секретная вышка (открывает скрытую миссию h1, см. story.js)
+  mkB(4,SECRET.height,4,0xe5e9ee,SECRET.h,SECRET.d);
+  mkB(6,5,6,0xff6b5e,SECRET.h,SECRET.d).translateY(SECRET.height-8);
+  mkB(2,2,2,0xffd36b,SECRET.h,SECRET.d).translateY(SECRET.height+1);
   // деревья и камни
   const trees=[],rocks=[];let tries=0;
   const pads=[];MISSIONS.forEach(m=>m.wp.forEach(w=>{if(w.k==='land')pads.push(dirAt(w.h,w.d));}));

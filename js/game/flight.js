@@ -71,8 +71,8 @@ function showOv(html){$('#ovbox').innerHTML=html;$('#ov').style.display='flex';}
 function finish(ok,reason){
   if(FLY.ended)return;FLY.ended=true;S.stats=S.stats||{};if(ok)AUD.win();
   let txt='',pay=0;
-  if(ok){const first=!S.done[mis.id];pay=first?mis.reward:Math.round(mis.reward*0.4);S.money+=pay;S.done[mis.id]=true;achAfterMission();if(mis.id==='ny')ach('santa');txt=`<h2 style="color:var(--green)">Миссия выполнена</h2><p class="mut">${esc(mis.name)}</p><div class="big" style="color:var(--amber)">+${fmt(pay)} кр</div>`;}
-  else{const c=fl.craft;let fee=0;if(fl.crashed){fee=Math.max(100,Math.round(c.paid*0.08));fee=Math.min(fee,S.money);S.money-=fee;}
+  if(ok){const first=!S.done[mis.id];pay=first?mis.reward:Math.round(mis.reward*0.4);S.money+=pay;S.done[mis.id]=true;S.streak=(S.streak||0)+1;if(S.streak>=3)unlockHidden('h2');achAfterMission();if(mis.id==='ny')ach('santa');txt=`<h2 style="color:var(--green)">Миссия выполнена</h2><p class="mut">${esc(mis.name)}</p><div class="big" style="color:var(--amber)">+${fmt(pay)} кр</div>${storyAfter(mis.id,first)}`;}
+  else{S.streak=0;const c=fl.craft;let fee=0;if(fl.crashed){fee=Math.max(100,Math.round(c.paid*0.08));fee=Math.min(fee,S.money);S.money-=fee;}
     txt=`<h2 style="color:var(--red)">${fl.crashed?'Авария':'Миссия провалена'}</h2><p>${esc(reason)}</p>${fee?`<div class="big" style="color:var(--red)">−${fmt(fee)} кр</div><p class="note">Стоимость ремонта</p>`:''}`;}
   saveS();
   const delay=fl.crashed?900:0;setTimeout(()=>showOv(`${txt}<div class="btns"><button class="btn pri" id="ovok">В ангар</button><button class="btn" id="ovagain">Ещё раз</button></div>`),delay);
@@ -133,7 +133,7 @@ function updateCam(dt,snap){
 }
 const skyLo=new THREE.Color(0x8cc4ef),skyHi=new THREE.Color(0x050914);
 function draw(dt){
-  updateCraftMesh(dt);updateCam(dt,false);snowTick(dt,cam);achFlightTick(dt);
+  updateCraftMesh(dt);updateCam(dt,false);snowTick(dt,cam);achFlightTick(dt);hiddenTick();
   AUD.flightTick(fl);AUD.intensity(clamp(fl.spd/60,0,1));
   if(boom){boom.userData.t+=dt;const t=boom.userData.t;boom.scale.setScalar(2+t*14);boom.material.opacity=Math.max(0,0.9-t*0.8);}
   const f=clamp(fl.hgt/520,0,1);W.sc.background.copy(skyLo).lerp(skyHi,Math.pow(f,0.8));W.sc.fog.color.copy(W.sc.background);W.sc.fog.far=2200+f*2000;
@@ -155,6 +155,6 @@ function draw(dt){
     const v=tp.clone().project(cam);let sx=v.x,sy=v.y;if(v.z>1){sx=-sx;sy=-sy;}
     const W2=innerWidth,H2=innerHeight,m=46;let px=(sx*0.5+0.5)*W2,py=(-sy*0.5+0.5)*H2;
     px=clamp(px,m,W2-m);py=clamp(py,m+50,H2-m-90);mkEl.style.display='block';mkEl.style.left=px+'px';mkEl.style.top=py+'px';$('#mkd').textContent=fmt(dist)+' м';
-  }else if(!mis){ot.textContent='Свободный полёт';ox.textContent='Планета Ø 1000 м. Длина экватора около 3,1 км.';mkEl.style.display='none';$('#timer').textContent='';}
+  }else if(!mis){ot.textContent='Свободный полёт';ox.textContent='Планета Кроха, Ø 1000 м. Длина экватора около 3,1 км.';mkEl.style.display='none';$('#timer').textContent='';}
   else mkEl.style.display='none';
 }

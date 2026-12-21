@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Малый мир</title>
-<meta name="claude:search" content="Игра про авиаконструктор: собери самолёт или вертолёт из блоков на чертёжной сетке, лети на миссии по крошечной планете диаметром 1 км и зарабатывай кредиты на чертежи и детали. Есть главное меню, настоящая физика твёрдого тела с аэродинамикой каждого крыла, управление мышью как в War Thunder, звуки и генеративная музыка. Похоже на Besiege, Kerbal Space Program и War Thunder.">
+<meta name="claude:search" content="Игра про авиаконструктор: собери самолёт или вертолёт из блоков на чертёжной сетке, лети на миссии по крошечной планете Кроха диаметром 1 км и зарабатывай кредиты на чертежи и детали. Есть главное меню, настоящая физика твёрдого тела с аэродинамикой каждого крыла, управление мышью как в War Thunder, звуки и генеративная музыка. Похоже на Besiege, Kerbal Space Program и War Thunder.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,7 @@
 <canvas id="gl"></canvas>
 <div id="app">
   <header class="top">
-    <div class="brand"><b>МАЛЫЙ МИР</b><small>планета Ø 1000 м · v2.1.0</small></div>
+    <div class="brand"><b>МАЛЫЙ МИР</b><small>планета Кроха · Ø 1000 м · v2.2.1</small></div>
     <nav id="tabs">
       <button data-tab="hangar">Ангар</button>
       <button data-tab="editor">Конструктор</button>
@@ -46,10 +46,11 @@
     <button class="tb" id="yl">⟲</button><button class="tb" id="yr">⟳</button><button class="tb" id="tsas">SAS</button><button class="tb" id="tbrk">BRK</button><button class="tb" id="tcam">CAM</button>
   </div>
 </div>
-<div id="menu" hidden><div class="mwrap"><div class="mtitle"><small>авиаконструктор</small><h1>Малый мир</h1><p>Собери самолёт или вертолёт из блоков и лети по планете Ø 1000 м.</p></div>
+<div id="menu" hidden><div class="mwrap"><div class="mtitle"><small>авиаконструктор</small><h1>Малый мир</h1><p>Собери самолёт или вертолёт из блоков и лети по планете Кроха (Ø 1000 м).</p></div>
 <nav id="mbtns"><button class="mb pri" data-m="hangar">Играть</button><button class="mb" data-m="free">Свободный полёт</button><button class="mb" data-m="editor">Конструктор</button><button class="mb" data-m="missions">Миссии</button><button class="mb" data-m="settings">Настройки</button><button class="mb" data-m="help">Управление</button></nav>
 <div id="mpanel" hidden></div><div id="minfo"></div></div></div>
 <div id="ov"><div class="box" id="ovbox"></div></div>
+<div id="cut"><div class="box"><div class="who" id="cutwho"></div><p id="cuttext"></p><div class="btns"><button class="btn pri" id="cutgo">Вылет</button></div></div></div>
 <div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/sim/constants.js"></script>
@@ -67,15 +68,18 @@
 <script src="js/ui/drafts.js"></script>
 <script src="js/render/craft-model.js"></script>
 <script src="js/render/preview.js"></script>
+<script src="js/render/hangar-model.js"></script>
 <script src="js/render/world.js"></script>
 <script src="js/render/season.js"></script>
 <script src="js/game/flight.js"></script>
 <script src="js/game/achievements.js"></script>
+<script src="js/game/story.js"></script>
 <script src="js/game/input.js"></script>
 <script src="js/game/touch.js"></script>
 <script src="js/audio/audio.js"></script>
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/menu.js"></script>
+<script src="js/core/stats.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

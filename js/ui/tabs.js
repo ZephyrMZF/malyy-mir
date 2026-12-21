@@ -22,7 +22,7 @@ $('#view').addEventListener('click',e=>{
   else if(a==='edit'){openEditor(id);}
   else if(a==='sell'){if(!armed())return;const c=S.crafts.find(x=>x.id===id);S.money+=Math.floor(c.paid*0.6);S.crafts=S.crafts.filter(x=>x.id!==id);ensureCraft();saveS();render();}
   else if(a==='buy'){const bp=BP.find(x=>x.id===id),pr=bpPrice(bp);if(S.money<pr){toast('Не хватает '+fmt(pr-S.money)+' кр');return;}S.money-=pr;const c=mkCraft(bp.name,cellsFrom(bp.rows));c.paid=pr;S.crafts.push(c);S.active=c.id;saveS();toast('«'+bp.name+'» в ангаре');render();}
-  else if(a==='fly'){startFlight(id==='free'?null:id);}
+  else if(a==='fly'){launch(id==='free'?null:id);}
   else if(a==='newcraft'){openEditor(null);}
   else if(a==='dopen'){draftOpen(id);}
   else if(a==='ddel'){if(!armed())return;draftDelete(id);render();}
