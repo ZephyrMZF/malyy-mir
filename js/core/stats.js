@@ -8,7 +8,7 @@
 
 const STATS_URL='https://lpasvkzvqdsklucdndqi.supabase.co';
 const STATS_KEY='sb_publishable_n8wxMV6tBazMqjoelflJGw_8qoRp3QM';   // публичный ключ: только запись событий
-const STATS_VER='2.2.2';
+const STATS_VER='2.3.0';
 
 const STAT={on:false,pid:'',sid:'',q:[],sent:0,errs:0,lastInput:Date.now(),lastHb:Date.now(),started:false};
 
@@ -31,13 +31,22 @@ function statFlush(){
       body:JSON.stringify(rows)}).catch(()=>{});
   }catch(e){}
 }
+/* Метка источника: ссылка вида .../malyy-mir/?src=shorts. Запоминается при первом заходе. */
+function statSrc(){
+  try{
+    let s=(new URLSearchParams(location.search).get('src')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,20);
+    const old=localStorage.getItem('maly-mir-src')||'';
+    if(s&&!old){localStorage.setItem('maly-mir-src',s);return s;}
+    return old||s;
+  }catch(e){return '';}
+}
 function statDevice(){
   const ua=navigator.userAgent||'';
   const os=/Android/i.test(ua)?'Android':/iPhone|iPad|iPod/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Mac/i.test(ua)?'macOS':/Linux/i.test(ua)?'Linux':'другая';
   const br=/Edg\//.test(ua)?'Edge':/OPR\/|Opera/.test(ua)?'Opera':/YaBrowser/.test(ua)?'Яндекс':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'другой';
   const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
   const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||(touch&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<900);
-  return{dev:mobile?'mobile':'desktop',os,br,w:innerWidth,h:innerHeight,dpr:+(devicePixelRatio||1).toFixed(2),lang:(navigator.language||'').slice(0,8),touch};
+  return{dev:mobile?'mobile':'desktop',os,br,w:innerWidth,h:innerHeight,dpr:+(devicePixelRatio||1).toFixed(2),lang:(navigator.language||'').slice(0,8),touch,src:statSrc()||undefined};
 }
 function statInit(){
   if(STAT.started)return;STAT.started=true;
@@ -67,6 +76,44 @@ function statInit(){
   addEventListener('unhandledrejection',e=>{if(STAT.errs++<5)stat('err',{m:String((e.reason&&e.reason.message)||e.reason||'').slice(0,160),f:'promise',l:0});});
 }
 
+
+/* ---------- снимок прогресса (для карточки игрока в пульте) ---------- */
+function statSnap(){
+  if(!STAT.on||!statEnabled()||!S)return;
+  stat('snap',{money:Math.round(S.money),done:Object.keys(S.done||{}).filter(k=>S.done[k]),ach:Object.keys(S.ach||{}),hid:Object.keys(S.hid||{}),
+    streak:S.streak||0,drafts:(S.drafts||[]).length,
+    crafts:S.crafts.slice(0,8).map(c=>({n:String(c.name).slice(0,20),p:Math.round(c.paid||0),k:(c.cells||[]).length}))});
+}
+
+/* ---------- подарки от автора ----------
+   Пульт кладёт подарок в таблицу gifts, игра забирает его функцией claim_gifts (по номеру игрока)
+   и сразу применяет. В полёте не опрашиваем, чтобы не прерывать игру. */
+function statGifts(){
+  if(!STAT.on||!statEnabled()||STAT.giftBusy||(typeof FLY!=='undefined'&&FLY.running))return;
+  STAT.giftBusy=true;
+  fetch(STATS_URL+'/rest/v1/rpc/claim_gifts',{method:'POST',headers:{'apikey':STATS_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_pid:STAT.pid})})
+    .then(r=>r.ok?r.json():[]).then(list=>{if(Array.isArray(list)&&list.length)applyGifts(list);}).catch(()=>{}).then(()=>{STAT.giftBusy=false;});
+}
+function applyGifts(list){
+  const lines=[];let msg=null;
+  for(const g of list){
+    try{
+      if(g.kind==='money'){const n=Math.max(0,Math.min(1000000,parseInt(g.value)||0));if(n){S.money+=n;lines.push('+'+fmt(n)+' кр');}}
+      else if(g.kind==='bp'){const b=BP.find(x=>x.id===g.value);if(b){const c=mkCraft(b.name,cellsFrom(b.rows));c.paid=0;S.crafts.push(c);lines.push('чертёж «'+b.name+'» в ангаре');}}
+      else if(g.kind==='hid'){if(['h1','h2','h3'].includes(g.value)){S.hid=S.hid||{};S.hid[g.value]=1;const m=MISSIONS.find(x=>x.id===g.value);lines.push('открыта миссия «'+(m?m.name:g.value)+'»');}}
+      else if(g.kind==='msg'){msg=String(g.value).slice(0,200);}
+      stat('gift',{id:g.id,kind:g.kind});
+    }catch(e){}
+  }
+  saveS();money();
+  if(typeof menuInfo==='function'){try{menuInfo();}catch(e){}}
+  if(typeof tab!=='undefined'&&tab!=='editor'&&SCREEN==='app'){try{render();}catch(e){}}
+  if(lines.length)toast('Подарок от автора: '+lines.join(', '));
+  if(msg&&typeof cutscene==='function')setTimeout(()=>cutscene('От автора',msg,()=>{}),lines.length?3800:200);
+  else if(msg)toast(msg);
+  statSnap();
+}
+
 /* ---------- перехват нужных мест игры (чтобы не править другие файлы) ---------- */
 (function(){
   const _start=startFlight;
@@ -75,8 +122,13 @@ function statInit(){
   finish=function(ok,reason){
     const was=FLY.ended;_finish.apply(this,arguments);
     if(!was&&FLY.ended)stat('mission',{id:mis?mis.id:'free',ok:!!ok,t:Math.round(FLY.t),why:ok?'':String(reason||'').slice(0,60),crash:!!(fl&&fl.crashed)});
+    if(!was&&FLY.ended)setTimeout(statSnap,1500);
   };
   const _ach=ach;
   ach=function(id){const had=!!(S&&S.ach&&S.ach[id]);const r=_ach.apply(this,arguments);if(!had&&S.ach&&S.ach[id])stat('ach',{id});return r;};
 })();
 setTimeout(statInit,0);   // после main.js, когда S уже загружен
+setTimeout(()=>{statSnap();statGifts();},4000);
+setInterval(()=>{if(!document.hidden){statSnap();}},300000);
+setInterval(()=>{if(!document.hidden)statGifts();},90000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(statGifts,1500);});
