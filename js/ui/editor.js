@@ -14,7 +14,7 @@ function vEditor(){
   const own=S.crafts.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
   const drs=[...S.drafts].sort((a,b)=>b.upd-a.upd).map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');
   return `<div class="ed">
-   <aside><div class="palette">${pal}<button class="part ${ED.tool==='erase'?'on':''}" data-p="erase"><i style="background:#0b1522"></i><span>Ластик</span><em>ПКМ</em></button></div>
+   <aside><div class="palette">${pal}<button class="part ${ED.tool==='erase'?'on':''}" data-p="erase"><i style="background:#0b1522"></i><span>Стереть</span><em>✕</em></button></div>
     <div class="pinfo" id="pinfo"></div>
     <label class="opt"><input type="checkbox" id="sym" ${ED.sym?'checked':''}> Зеркально по оси</label></aside>
    <div class="board"><canvas id="grid" width="450" height="630"></canvas></div>
@@ -25,7 +25,7 @@ function vEditor(){
      <select class="btn" id="tpl" aria-label="Взять за основу"><option value="">Взять за основу…</option>${own}</select>
      ${drs?`<select class="btn" id="drs" aria-label="Открыть черновик"><option value="">Открыть черновик…</option>${drs}</select>`:''}</div>
     <p class="note" id="dnote" style="margin:8px 0 0"></p>
-    <p class="note" style="margin-bottom:0">Вид сверху. Нос машины наверху. ЛКМ ставит деталь, ПКМ стирает. Все детали должны касаться кабины гранью.</p></aside></div>`;
+    <p class="note" style="margin-bottom:0">Вид сверху. Нос машины наверху. Касание или ЛКМ ставит деталь, кнопка «Стереть» или ПКМ убирает. Все детали должны касаться кабины гранью.</p></aside></div>`;
 }
 function edCellsArr(){return [...ED.cells.values()];}
 function edPlace(x,z,t){
@@ -80,13 +80,21 @@ function edInit(){
   if(ED.editId&&!S.crafts.find(x=>x.id===ED.editId))ED.editId=null;
   const cv=$('#grid');let down=false,erase=false;
   const cellAt=e=>{const r=cv.getBoundingClientRect();return[clamp(Math.floor((e.clientX-r.left)/r.width*GW),0,GW-1),clamp(Math.floor((e.clientY-r.top)/r.height*GH),0,GH-1)];};
-  const apply=e=>{const [x,z]=cellAt(e);edPlace(x,z,(erase||ED.tool==='erase')?null:ED.tool);ED.dirty=true;edRefresh();};
-  cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);down=true;erase=e.button===2;apply(e);});
+  let lx=-1,lz=-1;   /* прошлая клетка мазка: между ней и новой дорисовываем линию, чтобы палец не оставлял дыр */
+  const apply=e=>{
+    const [x,z]=cellAt(e),t=(erase||ED.tool==='erase')?null:ED.tool;
+    if(lx<0)edPlace(x,z,t);
+    else{let a=lx,b=lz;const dx=Math.abs(x-a),dz=Math.abs(z-b),sx=a<x?1:-1,sz=b<z?1:-1;let err=dx-dz;
+      for(;;){edPlace(a,b,t);if(a===x&&b===z)break;const e2=2*err;if(e2>-dz){err-=dz;a+=sx;}if(e2<dx){err+=dx;b+=sz;}}}
+    lx=x;lz=z;ED.dirty=true;edRefresh();
+  };
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);down=true;erase=e.button===2;lx=-1;apply(e);});
   cv.addEventListener('pointermove',e=>{if(down)apply(e);});
-  cv.addEventListener('pointerup',()=>down=false);cv.addEventListener('pointercancel',()=>down=false);
+  const end=()=>{down=false;lx=-1;};
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
   cv.addEventListener('contextmenu',e=>e.preventDefault());
   $$('.part').forEach(b=>b.addEventListener('click',()=>{ED.tool=b.dataset.p;$$('.part').forEach(x=>x.classList.toggle('on',x===b));pinfo();}));
-  const pinfo=()=>{$('#pinfo').textContent=ED.tool==='erase'?'Стирает деталь под курсором. Правая кнопка мыши делает то же с любой деталью.':PARTS[ED.tool].n+'. '+PARTS[ED.tool].info+' Масса '+PARTS[ED.tool].mass+' кг.';};
+  const pinfo=()=>{$('#pinfo').textContent=ED.tool==='erase'?'Стирает деталь под пальцем или курсором. На компьютере правая кнопка мыши делает то же с любой деталью.':PARTS[ED.tool].n+'. '+PARTS[ED.tool].info+' Масса '+PARTS[ED.tool].mass+' кг.';};
   pinfo();
   $('#sym').addEventListener('change',e=>ED.sym=e.target.checked);
   $('#nm').addEventListener('input',e=>{ED.name=e.target.value;ED.dirty=true;});

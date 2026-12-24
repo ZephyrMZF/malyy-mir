@@ -46,7 +46,7 @@ addEventListener('keyup',e=>{if(GAMEKEYS.has(e.code))IN.keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in IN.keys)IN.keys[k]=false;if(FLY.running&&!FLY.ended)pause(true);});
 function pause(on){
   if(FLY.ended)return;FLY.paused=on;AUD.pauseOn(on);
-  if(on){showOv('<h2>Пауза</h2><div class="btns"><button class="btn pri" id="pc">Продолжить</button><button class="btn" id="px">В ангар</button><button class="btn warn" id="pm">Главное меню</button></div>');$('#pc').onclick=()=>pause(false);$('#px').onclick=endFlight;$('#pm').onclick=()=>{AUD.pauseOn(false);FLY.paused=false;FLY.ended=true;FLY.running=false;for(const k in IN.keys)IN.keys[k]=false;MOUSE.active=false;showMenu();};}
+  if(on){showOv('<h2>Пауза</h2><div class="btns"><button class="btn pri" id="pc">Продолжить</button><button class="btn" id="px">В ангар</button><button class="btn warn" id="pm">Главное меню</button></div>');$('#pc').onclick=()=>pause(false);$('#px').onclick=()=>{AUD.pauseOn(false);FLY.paused=false;endFlight();};   /* снимаем паузу у звука, иначе эффекты остаются выключенными */$('#pm').onclick=()=>{AUD.pauseOn(false);FLY.paused=false;FLY.ended=true;FLY.running=false;for(const k in IN.keys)IN.keys[k]=false;MOUSE.active=false;showMenu();};}
   else{$('#ov').style.display='none';last=performance.now();}
 }
 $('#pbtn').addEventListener('click',()=>pause(!FLY.paused));

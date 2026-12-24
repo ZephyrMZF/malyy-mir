@@ -21,3 +21,22 @@
   const br=$('#tbrk');br.addEventListener('pointerdown',e=>{br.setPointerCapture(e.pointerId);IN.keys.Space=true;});
   const bo=()=>{IN.keys.Space=false;};br.addEventListener('pointerup',bo);br.addEventListener('pointercancel',bo);
 })();
+
+/* Подсказка «Поверни телефон»: в портрете полёт ставим на паузу и просим перевернуть экран */
+(function(){
+  if(!matchMedia('(pointer:coarse)').matches)return;
+  const d=document.createElement('div');d.id='rot';
+  d.innerHTML='<div class="ico">📱</div><h2>Поверни телефон</h2><p>Управление рассчитано на горизонтальный экран: так видно приборы и хватает места для пальцев.</p><button class="btn" id="rotgo">Лететь так</button>';
+  document.body.appendChild(d);
+  let skip=false;
+  $('#rotgo').addEventListener('click',()=>{skip=true;d.style.display='none';});
+  const chk=()=>{
+    const flying=!$('#hud').hidden;
+    if(!flying){skip=false;d.style.display='none';return;}
+    const portrait=innerHeight>innerWidth;
+    if(portrait&&!skip){
+      if(d.style.display!=='flex'){d.style.display='flex';if(FLY.running&&!FLY.paused)pause(true);}
+    }else d.style.display='none';
+  };
+  addEventListener('resize',chk);addEventListener('orientationchange',chk);setInterval(chk,400);
+})();
